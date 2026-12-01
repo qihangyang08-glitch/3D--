@@ -3,7 +3,7 @@
 > 大一时的第一个交互程序：用 C++ 和 EasyX 写的第一人称射击小游戏。
 > 2024 年夏天开始，2026 年毕业前做一次整理，把当年没做完的东西补上。
 
-**直接下载安装包：** [3D狂暴牢八_Setup_v1.1.exe](release/3D狂暴牢八_Setup_v1.1.exe)（约 3.3 MB）
+**直接下载安装包：** [3D狂暴牢八_Setup_v1.2.exe](release/3D狂暴牢八_Setup_v1.2.exe)（约 3.3 MB）
 安装包已静态链接 EasyX 和 MinGW，**不需要安装 Visual Studio、EasyX 或 VC++ 运行库**。
 
 ![开始界面](docs/screenshot-menu.png)
@@ -29,6 +29,20 @@
 - 原来的 VS2022 工程仍然保留，想用 VS 也可以。
 
 EasyX4MinGW 只支持 **MSVCRT** 版本的 MinGW，所以下面的 WinLibs 命令用的是 MSVCRT 版。
+
+---
+
+## 界面与规则
+
+- **恢复原版白色界面**：菜单、设置页和游戏背景都改回白色；
+  菜单沿用原版的青/蓝/灰三个色块按钮，封面放在右侧；
+- **100 秒限时计分**：时间到或按 ESC 结束本局，按击中的靶子计分；
+- **首页历史记录**：每局得分（大于 0）会保存到
+  `%LOCALAPPDATA%\3D狂暴牢八\records.txt`，首页显示分数最高的 5 局；
+- 历史记录按“分数从高到低、同分按日期从新到旧”排序，第一条用橙色标出；
+- 卸载游戏不会删除这份记录文件。
+
+![设置页](docs/screenshot-settings.png)
 
 ---
 
@@ -108,8 +122,10 @@ double tz = dx * sy + dz * cy;
 
 - **小地图**：地图块、靶子、玩家朝向、视野锥，全部来自世界坐标；
   （旧目录里还留着一个 `ump.cpp` 的小地图草稿，打开只有一行网盘链接；这次是按世界坐标重新写的。）
+- **首页历史记录**：Top 5 保存在 `%LOCALAPPDATA%\3D狂暴牢八\records.txt`，启动时读取，结算时写入；
+- **白色界面**：菜单/设置/游戏恢复白底，菜单沿用原版青、蓝、灰三个按钮；
 - **外墙**：原来场地四周是敞开的，现在补了 4 面墙，小地图和碰撞都完整了；
-- **地面网格**：给俯仰一个参照，不然抬头低头只有黑屏；
+- **地面网格**：给俯仰一个参照，不然抬头低头只有空白；
 - **HUD**：子弹、得分、时间、WASD 按键指示、命中标记、换弹提示；
 - **菜单/设置**：鼠标悬停、当前值显示、可用的返回按钮；
 - **结算画面**：时间到或 ESC 后显示本局得分；
@@ -151,6 +167,7 @@ double tz = dx * sy + dz * cy;
 ├─ keyboard.cpp            WASD / R / ESC
 ├─ hit.cpp                 准星射线、球体求交、墙体遮挡、计分
 ├─ ui.cpp                  HUD + 小地图
+├─ records.cpp/h           历史记录读写（Top 5）
 ├─ init.cpp                开始菜单
 ├─ setting.cpp             设置界面
 ├─ cover.jpg               从旧目录找回的封面
@@ -169,7 +186,7 @@ double tz = dx * sy + dz * cy;
 
 ### 方式 A：直接安装（普通玩家）
 
-双击 [release/3D狂暴牢八_Setup_v1.1.exe](release/3D狂暴牢八_Setup_v1.1.exe)。
+双击 [release/3D狂暴牢八_Setup_v1.2.exe](release/3D狂暴牢八_Setup_v1.2.exe)。
 
 - 默认安装到 `%LOCALAPPDATA%\Programs\3D狂暴牢八`；
 - 不需要管理员权限；
@@ -227,7 +244,7 @@ cd installer
 已在 Windows 11（2560×1440）上实际完成：
 
 - WinLibs GCC 16.2.0（MSVCRT）+ EasyX4MinGW 25.9.10 编译通过；
-- Release exe 启动、菜单、开始游戏、小地图、HUD 均正常；
+- Release exe 启动、白色菜单、历史记录、开始游戏、小地图、HUD 均正常；
 - Inno Setup 6.7.3 生成安装包；
 - 静默安装到测试目录后，安装版 exe 能正常加载封面并启动。
 

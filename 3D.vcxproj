@@ -178,6 +178,7 @@
     <ClCompile Include="keyboard.cpp" />
     <ClCompile Include="location.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="records.cpp" />
     <ClCompile Include="SetMap.cpp" />
     <ClCompile Include="setting.cpp" />
     <ClCompile Include="ui.cpp" />
@@ -190,6 +191,7 @@
     <ClInclude Include="init.h" />
     <ClInclude Include="keyboard.h" />
     <ClInclude Include="location.h" />
+    <ClInclude Include="records.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="SetMap.h" />
     <ClInclude Include="setting.h" />

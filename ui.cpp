@@ -2,11 +2,10 @@
 #include <stdlib.h>
 
 /*
- * HUD 与右下角...不，右上角的小地图
+ * HUD 与右上角小地图（白底配色）
  *
- * 小地图之所以在原版里“误差大”，根子不在绘制，而在世界坐标本身被每帧
- * 整数旋转/平移污染了。现在地图块和玩家都用绝对世界坐标，小地图只是
- * 做一次线性缩放，所以它和主视角永远对得上。
+ * 原版游戏背景是白色的，这里把 HUD/地图也改回深色线条 + 浅色底，
+ * 不再使用深蓝黑主题。
  */
 
 #define MM_X 778
@@ -47,7 +46,6 @@ static double mapScale(void)
 	return (sx < sy) ? sx : sy;
 }
 
-// 世界 x -> 小地图像素 x
 static int mapX(double x)
 {
 	double s = mapScale();
@@ -56,7 +54,6 @@ static int mapX(double x)
 	return (int)(ox + (x - WORLD_MIN_X) * s);
 }
 
-// 世界 z -> 小地图像素 y
 static int mapY(double z)
 {
 	double s = mapScale();
@@ -87,7 +84,7 @@ static void mapRay(int px, int py, double dx, double dy)
 
 void minimap(Enemy enemy[])
 {
-	setfillcolor(RGB(6, 16, 22));
+	setfillcolor(RGB(252, 253, 253));
 	fillrectangle(MM_X, MM_Y, MM_X + MM_W, MM_Y + MM_H);
 
 	// 墙体
@@ -98,9 +95,9 @@ void minimap(Enemy enemy[])
 		int x2 = mapX(g_map[i].x2);
 		int y2 = mapY(g_map[i].z2);
 
-		setfillcolor(i >= 10 ? RGB(30, 54, 64) : RGB(32, 92, 106));
+		setfillcolor(i >= 10 ? RGB(218, 222, 224) : RGB(175, 222, 226));
 		fillrectangle(x1, y1, x2, y2);
-		setlinecolor(RGB(0, 120, 140));
+		setlinecolor(RGB(0, 140, 155));
 		rectangle(x1, y1, x2, y2);
 	}
 
@@ -109,7 +106,7 @@ void minimap(Enemy enemy[])
 	double yaw = Ang[0] * PI / 180.0;
 
 	// 视野锥
-	setlinecolor(RGB(0, 80, 95));
+	setlinecolor(RGB(0, 150, 165));
 	mapRay(px, py, sin(yaw - 0.52), cos(yaw - 0.52));
 	mapRay(px, py, sin(yaw + 0.52), cos(yaw + 0.52));
 
@@ -118,9 +115,9 @@ void minimap(Enemy enemy[])
 	{
 		int ex = mapX(enemy[i].lct[0]);
 		int ey = mapY(enemy[i].lct[2]);
-		COLORREF c = RGB(255, 80, 80);
-		if (enemy[i].avi == 1)       c = RGB(0, 220, 120);
-		else if (enemy[i].avi == 0)  c = RGB(255, 200, 40);
+		COLORREF c = RGB(230, 60, 60);
+		if (enemy[i].avi == 1)       c = RGB(0, 180, 100);
+		else if (enemy[i].avi == 0)  c = RGB(230, 165, 20);
 
 		setfillcolor(c);
 		fillcircle(ex, ey, 3);
@@ -137,25 +134,25 @@ void minimap(Enemy enemy[])
 		{ (LONG)(px - fx * 4 - rx * 4),      (LONG)(py - fy * 4 - ry * 4) },
 		{ (LONG)(px - fx * 4 + rx * 4),      (LONG)(py - fy * 4 + ry * 4) }
 	};
-	setfillcolor(RGB(0, 255, 180));
+	setfillcolor(RGB(0, 150, 110));
 	fillpolygon(me, 3);
 
 	// 边框与标题
-	setlinecolor(RGB(0, 140, 160));
+	setlinecolor(RGB(0, 140, 155));
 	rectangle(MM_X, MM_Y, MM_X + MM_W, MM_Y + MM_H);
 	setbkmode(TRANSPARENT);
 	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(0, 170, 190));
+	settextcolor(RGB(0, 110, 125));
 	outtextxy(MM_X + 6, MM_Y - 18, _T("MAP"));
 }
 
 static void drawKey(int x, int y, const TCHAR* label, int on)
 {
-	setfillcolor(on ? RGB(0, 180, 160) : RGB(18, 38, 44));
+	setfillcolor(on ? RGB(0, 165, 150) : RGB(238, 241, 241));
 	fillrectangle(x, y, x + 24, y + 24);
-	setlinecolor(on ? RGB(120, 255, 220) : RGB(55, 90, 100));
+	setlinecolor(on ? RGB(0, 110, 100) : RGB(160, 170, 175));
 	rectangle(x, y, x + 24, y + 24);
-	settextcolor(on ? RGB(0, 20, 20) : RGB(150, 190, 195));
+	settextcolor(on ? WHITE : RGB(55, 70, 75));
 	outtextxy(x + 8, y + 3, label);
 }
 
@@ -163,7 +160,7 @@ void stui(int keyb, int goal, int tm, int reloading)
 {
 	TCHAR buf[64];
 
-	// 原版那把多边形手枪，形状和配色尽量没动
+	// 原版那把多边形手枪
 	setfillcolor(RGB(119, 136, 153));
 	POINT pts[] = { {460, 500}, {540, 500}, {570, 600}, {430, 600} };
 	fillpolygon(pts, 4);
@@ -186,7 +183,7 @@ void stui(int keyb, int goal, int tm, int reloading)
 	fillpolygon(pts5, 4);
 
 	// 准星
-	setlinecolor(RGB(150, 255, 210));
+	setlinecolor(RGB(0, 120, 135));
 	circle(500, 400, 10);
 	line(500, 384, 500, 392);
 	line(500, 408, 500, 416);
@@ -198,14 +195,14 @@ void stui(int keyb, int goal, int tm, int reloading)
 	{
 		POINT fp[] = { {500, 372}, {512, 392}, {532, 400}, {512, 408},
 			{500, 428}, {488, 408}, {468, 400}, {488, 392} };
-		setfillcolor(RGB(255, 214, 96));
+		setfillcolor(RGB(255, 200, 40));
 		fillpolygon(fp, 8);
 	}
 
 	// 命中标记
 	if (gameNow() < g_hitUntil)
 	{
-		setlinecolor(RGB(255, 220, 70));
+		setlinecolor(RGB(220, 60, 40));
 		line(490, 390, 510, 410);
 		line(510, 390, 490, 410);
 	}
@@ -213,7 +210,7 @@ void stui(int keyb, int goal, int tm, int reloading)
 	// 键盘指示
 	setbkmode(TRANSPARENT);
 	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(90, 135, 145));
+	settextcolor(RGB(90, 105, 110));
 	outtextxy(30, 652, _T("MOVE"));
 
 	int kw = (keyb == 10 || keyb == 13 || keyb == 14);
@@ -227,7 +224,7 @@ void stui(int keyb, int goal, int tm, int reloading)
 
 	// 文字信息
 	settextstyle(20, 0, _T("微软雅黑"));
-	settextcolor(RGB(205, 238, 238));
+	settextcolor(RGB(30, 45, 50));
 
 	swprintf_s(buf, _countof(buf), _T("BULLET  %d / %d"), bullet, MAG_SIZE);
 	outtextxy(140, 706, buf);
@@ -240,7 +237,7 @@ void stui(int keyb, int goal, int tm, int reloading)
 
 	if (reloading)
 	{
-		settextcolor(RGB(255, 214, 96));
+		settextcolor(RGB(220, 100, 20));
 		outtextxy(430, 448, _T("RELOADING..."));
 	}
 }

@@ -59,14 +59,14 @@ static void drawFloor(void)
 {
 	int x, z;
 
-	setlinecolor(RGB(0, 52, 62));
+	setlinecolor(RGB(170, 210, 215));
 	for (x = WORLD_MIN_X; x <= WORLD_MAX_X; x += 250)
 		drawWorldLine(x, 0, WORLD_MIN_Z, x, 0, WORLD_MAX_Z);
 	for (z = WORLD_MIN_Z; z <= WORLD_MAX_Z; z += 250)
 		drawWorldLine(WORLD_MIN_X, 0, z, WORLD_MAX_X, 0, z);
 
 	// 场地边界描边
-	setlinecolor(RGB(0, 105, 130));
+	setlinecolor(RGB(0, 145, 160));
 	drawWorldLine(WORLD_MIN_X, 0, WORLD_MIN_Z, WORLD_MAX_X, 0, WORLD_MIN_Z);
 	drawWorldLine(WORLD_MIN_X, 0, WORLD_MAX_Z, WORLD_MAX_X, 0, WORLD_MAX_Z);
 	drawWorldLine(WORLD_MIN_X, 0, WORLD_MIN_Z, WORLD_MIN_X, 0, WORLD_MAX_Z);
@@ -83,21 +83,21 @@ static COLORREF faceColor(int box, double nx, double ny, double nz, double depth
 	double light = nx * lx + ny * ly + nz * lz;
 	if (light < 0.0) light = 0.0;
 
-	double k = 0.42 + 0.58 * light;
+	double k = 0.62 + 0.38 * light;
 
-	// 外墙用偏灰的蓝绿色，和原来的青绿色柱子区分
-	double br = 4, bg = 150, bb = 168;
+	// 白底配色：中央高台是浅青色，外墙是浅灰蓝
+	double br = 75, bg = 180, bb = 190;
 	if (box >= 10)
 	{
-		br = 76; bg = 108; bb = 122;
+		br = 175; bg = 188; bb = 195;
 	}
 
-	double fog = depth / 4000.0;
-	if (fog > 0.55) fog = 0.55;
+	double fog = depth / 5000.0;
+	if (fog > 0.45) fog = 0.45;
 
-	int r = (int)(br * k * (1 - fog) + 3 * fog);
-	int g = (int)(bg * k * (1 - fog) + 9 * fog);
-	int b = (int)(bb * k * (1 - fog) + 15 * fog);
+	int r = (int)(br * k * (1 - fog) + 250 * fog);
+	int g = (int)(bg * k * (1 - fog) + 252 * fog);
+	int b = (int)(bb * k * (1 - fog) + 252 * fog);
 
 	if (r > 255) r = 255;
 	if (g > 255) g = 255;
@@ -110,6 +110,7 @@ void imageN(void)
 	static FaceDraw fds[MAP_N * FACE_N];
 	int count = 0;
 
+	setbkcolor(WHITE);
 	cleardevice();
 	drawFloor();
 

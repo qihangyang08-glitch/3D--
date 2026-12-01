@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "records.h"
 #include <mmsystem.h>
 
 #pragma comment(lib, "Winmm.lib")
@@ -145,19 +146,19 @@ void draw(Enemy enemy)
 
 	setfillcolor(c);
 	fillcircle(sx, sy, r);
-	setlinecolor(RGB(235, 255, 235));
+	setlinecolor(RGB(20, 60, 60));
 	circle(sx, sy, r);
 
 	if (r > 8)
 	{
-		setfillcolor(RGB(12, 24, 24));
+		setfillcolor(RGB(20, 40, 40));
 		fillcircle(sx, sy, r / 3);
 	}
 
 	// 命中闪白
 	if (gameNow() < enemy.flash)
 	{
-		setfillcolor(RGB(255, 255, 255));
+		setfillcolor(RGB(255, 240, 120));
 		fillcircle(sx, sy, r * 3 / 4);
 	}
 
@@ -171,14 +172,14 @@ void draw(Enemy enemy)
 			if (i < enemy.life)
 				setfillcolor(c);
 			else
-				setfillcolor(RGB(25, 35, 38));
+				setfillcolor(RGB(220, 225, 225));
 			fillrectangle(sx - r + i * (pipW + 2), sy + r + 4,
 				sx - r + i * (pipW + 2) + pipW, sy + r + 7);
 		}
 	}
 }
 
-static void PlayGame(int* lastscore)
+static void PlayGame(void)
 {
 	Enemy enemy[6];
 	ResetEnemies(enemy);
@@ -330,24 +331,25 @@ static void PlayGame(int* lastscore)
 	MusicStop();
 	mouseShow(1);
 
-	*lastscore = goal;
+	AddRecord(goal);
 
 	// 结算画面
+	setbkcolor(WHITE);
 	cleardevice();
 	setbkmode(TRANSPARENT);
 
 	settextstyle(52, 0, _T("微软雅黑"));
-	settextcolor(escaped ? RGB(255, 120, 120) : RGB(0, 235, 220));
+	settextcolor(escaped ? RGB(200, 40, 40) : RGB(0, 110, 125));
 	outtextxy(350, 280, escaped ? _T("GAME OVER") : _T("TIME UP"));
 
 	TCHAR buf[64];
 	settextstyle(28, 0, _T("微软雅黑"));
-	settextcolor(RGB(230, 240, 240));
+	settextcolor(RGB(30, 45, 50));
 	swprintf_s(buf, _countof(buf), _T("SCORE  %d"), goal);
 	outtextxy(430, 370, buf);
 
 	settextstyle(15, 0, _T("微软雅黑"));
-	settextcolor(RGB(100, 140, 150));
+	settextcolor(RGB(110, 120, 125));
 	outtextxy(390, 430, _T("RETURNING TO MENU..."));
 
 	Sleep(1200);
@@ -360,11 +362,11 @@ int main(void)
 	SetMap();
 	initgraph(SCREEN_W, SCREEN_H);
 	SetWindowText(GetHWnd(), _T("3D 狂暴牢八"));
+	setbkcolor(WHITE);
 
-	int lastscore = 0;
 	while (true)
 	{
-		int choice = init(lastscore);
+		int choice = init();
 		if (choice == 0)
 			break;                  // 退出
 		if (choice == 2)
@@ -372,7 +374,7 @@ int main(void)
 			set();                  // 设置
 			continue;
 		}
-		PlayGame(&lastscore);       // 新游戏
+		PlayGame();                 // 新游戏
 	}
 
 	MusicClose();

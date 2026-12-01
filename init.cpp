@@ -1,60 +1,21 @@
 ﻿#include "game.h"
+#include "records.h"
 #include <stdlib.h>
 
 /*
  * 开始界面
  *
- * 原版把封面写死成 F:\作业\3D\...jpg，换台电脑就加载失败。
- * 现在改成从 exe 目录/工程目录里找 cover.jpg；找不到就画一个程序化的靶环，
- * 至少不会因为缺图直接黑屏。
+ * 恢复原版的白底、简单色块按钮和大封面：
+ *   - 左侧 200px 窄栏：标题、历史记录 Top 5、限时规则；
+ *   - 右侧 800x800：原版封面；
+ *   - 三个按钮的位置和颜色沿用原版（NEW GAME / EXIT / SETTINGS）。
+ * 首页不再只显示“上一局”，而是显示保存在本地的历史最高分前 5 局。
  */
-
-#define BTN_X   40
-#define BTN_Y   330
-#define BTN_W   240
-#define BTN_H   60
-#define BTN_GAP 15
-
-static void drawMenuBg(void)
-{
-	// 深色渐变
-	for (int y = 0; y < SCREEN_H; y++)
-	{
-		int r = 6 + y * 8 / SCREEN_H;
-		int g = 10 + y * 20 / SCREEN_H;
-		int b = 18 + y * 28 / SCREEN_H;
-		setlinecolor(RGB(r, g, b));
-		line(0, y, SCREEN_W - 1, y);
-	}
-
-	// 左侧一点很淡的网格，和游戏里的地面呼应
-	setlinecolor(RGB(12, 30, 38));
-	for (int x = 0; x < 320; x += 32)
-		line(x, 0, x, SCREEN_H);
-	for (int y = 0; y < SCREEN_H; y += 32)
-		line(0, y, 320, y);
-
-	// 标题
-	setbkmode(TRANSPARENT);
-	settextstyle(48, 0, _T("微软雅黑"));
-	settextcolor(RGB(0, 235, 220));
-	outtextxy(38, 76, _T("3D 狂暴牢八"));
-
-	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(105, 150, 160));
-	outtextxy(42, 138, _T("MY FIRST C++ / EASYX GAME  ·  2024"));
-
-	setlinecolor(RGB(0, 90, 105));
-	line(40, 172, 280, 172);
-
-	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(120, 165, 175));
-	outtextxy(42, 192, _T("LAST SCORE"));
-}
 
 static void drawFallbackCover(void)
 {
 	int cx = 650, cy = 400;
+
 	setfillcolor(RGB(235, 235, 230));
 	fillcircle(cx, cy, 270);
 	setfillcolor(RGB(220, 45, 45));
@@ -75,72 +36,103 @@ static void drawFallbackCover(void)
 
 static void drawButtons(int hover)
 {
-	static const TCHAR* label[3] = { _T("NEW GAME"), _T("SETTINGS"), _T("EXIT") };
-	COLORREF accent[3] = { RGB(0, 230, 210), RGB(90, 220, 140), RGB(255, 95, 95) };
+	// 原版的三个色块：青、蓝、灰
+	setfillcolor(CYAN);
+	fillrectangle(0, 200, 200, 300);
 
+	setfillcolor(BLUE);
+	fillrectangle(0, 400, 200, 500);
+
+	setfillcolor(RGB(190, 190, 190));
+	fillrectangle(0, 600, 200, 700);
+
+	setbkmode(TRANSPARENT);
 	settextstyle(24, 0, _T("微软雅黑"));
-	for (int i = 0; i < 3; i++)
+
+	settextcolor(BLACK);
+	outtextxy(45, 240, _T("NEW GAME"));
+
+	settextcolor(WHITE);
+	outtextxy(78, 440, _T("EXIT"));
+
+	settextcolor(RGB(0, 100, 0));
+	outtextxy(48, 640, _T("SETTINGS"));
+
+	// 悬停：只加一个黑色边框，保持原版的简单感
+	if (hover >= 0 && hover <= 2)
 	{
-		int y = BTN_Y + i * (BTN_H + BTN_GAP);
-		int on = (hover == i);
-
-		setfillcolor(on ? RGB(18, 52, 60) : RGB(9, 23, 29));
-		fillrectangle(BTN_X, y, BTN_X + BTN_W, y + BTN_H);
-		setlinecolor(accent[i]);
-		rectangle(BTN_X, y, BTN_X + BTN_W, y + BTN_H);
-
-		settextcolor(accent[i]);
-		outtextxy(BTN_X + 22, y + 16, label[i]);
-
-		if (on)
-		{
-			setlinecolor(accent[i]);
-			line(BTN_X + BTN_W - 34, y + 30, BTN_X + BTN_W - 18, y + 30);
-			line(BTN_X + BTN_W - 24, y + 24, BTN_X + BTN_W - 18, y + 30);
-			line(BTN_X + BTN_W - 24, y + 36, BTN_X + BTN_W - 18, y + 30);
-		}
+		int y = 200 + hover * 200;
+		setlinecolor(BLACK);
+		rectangle(1, y + 1, 199, y + 99);
 	}
 }
 
-int init(int lastscore)
+int init(void)
 {
 	TCHAR path[MAX_PATH];
-	IMAGE cover, mascot;
+	IMAGE cover;
 	int hasCover = AssetPath(_T("cover.jpg"), path, MAX_PATH);
 	if (hasCover)
-		loadimage(&cover, path, 660, 614, 1);
-
-	int hasMascot = AssetPath(_T("牢八.png"), path, MAX_PATH);
-	if (hasMascot)
-		loadimage(&mascot, path, 110, 117, 1);
+		loadimage(&cover, path, 800, 800, 1);
 
 	mouseShow(1);
 	flushmessage(EX_MOUSE);
 
-	drawMenuBg();
+	setbkcolor(WHITE);
+	cleardevice();
 
+	// 左侧：标题 + 历史记录
+	setbkmode(TRANSPARENT);
+	settextstyle(18, 0, _T("微软雅黑"));
+	settextcolor(BLACK);
+	outtextxy(8, 8, _T("3D 狂暴牢八"));
+
+	settextstyle(14, 0, _T("微软雅黑"));
+	settextcolor(RGB(80, 90, 95));
+	outtextxy(10, 36, _T("历史记录 / TOP 5"));
+
+	ScoreRecord rec[5];
+	int n = LoadRecords(rec, 5);
+
+	if (n == 0)
+	{
+		settextstyle(12, 0, _T("微软雅黑"));
+		settextcolor(RGB(130, 140, 145));
+		outtextxy(10, 62, _T("暂无记录"));
+		outtextxy(10, 84, _T("完成一局后自动保存"));
+	}
+	else
+	{
+		for (int i = 0; i < n; i++)
+		{
+			int y = 58 + i * 19;
+
+			TCHAR line[64];
+			settextstyle(12, 0, _T("微软雅黑"));
+			settextcolor(i == 0 ? RGB(200, 80, 0) : RGB(45, 55, 60));
+			swprintf_s(line, _countof(line), _T("%d.  %d"), i + 1, rec[i].score);
+			outtextxy(10, y, line);
+
+			swprintf_s(line, _countof(line), _T("%02d-%02d"), rec[i].month, rec[i].day);
+			settextcolor(RGB(120, 130, 135));
+			outtextxy(145, y, line);
+		}
+	}
+
+	settextstyle(12, 0, _T("微软雅黑"));
+	settextcolor(RGB(100, 110, 115));
+	outtextxy(10, 160, _T("100 秒限时 · 击靶计分"));
+	settextstyle(10, 0, _T("微软雅黑"));
+	outtextxy(10, 180, _T("v1.2 · 2024 — 2026"));
+
+	// 右侧封面（原版就是 200,0 起、800x800）
 	if (hasCover)
-		putimage(320, 92, &cover);
+		putimage(200, 0, &cover);
 	else
 		drawFallbackCover();
 
-	if (hasMascot)
-		putimage(44, 548, &mascot);
-
-	// 上一局得分
-	TCHAR buf[32];
-	setbkmode(TRANSPARENT);
-	settextstyle(40, 0, _T("微软雅黑"));
-	settextcolor(RGB(240, 210, 120));
-	swprintf_s(buf, _countof(buf), _T("%d"), lastscore);
-	outtextxy(42, 216, buf);
-
-	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(95, 135, 145));
-	outtextxy(42, 286, _T("A SMALL SHOOTING RANGE, REBUILT."));
-	outtextxy(42, 700, _T("v1.1  ·  2024 — 2026"));
-	outtextxy(42, 728, _T("WASD 移动  ·  鼠标瞄准  ·  左键射击"));
-	outtextxy(42, 752, _T("R 换弹  ·  ESC 返回菜单"));
+	setlinecolor(RGB(220, 220, 220));
+	line(199, 0, 199, 800);
 
 	drawButtons(-1);
 
@@ -151,15 +143,16 @@ int init(int lastscore)
 		mousePos(&mx, &my);
 
 		int hover = -1;
-		for (int i = 0; i < 3; i++)
+		if (mx >= 0 && mx <= 200)
 		{
-			int y = BTN_Y + i * (BTN_H + BTN_GAP);
-			if (mx >= BTN_X && mx <= BTN_X + BTN_W && my >= y && my <= y + BTN_H)
-				hover = i;
+			if (my >= 200 && my <= 300)      hover = 0;   // NEW GAME
+			else if (my >= 400 && my <= 500) hover = 1;   // EXIT
+			else if (my >= 600 && my <= 700) hover = 2;   // SETTINGS
 		}
 
 		if (hover != lastHover)
 		{
+			// 重绘左栏按钮区，避免旧边框残留
 			drawButtons(hover);
 			lastHover = hover;
 		}
@@ -175,8 +168,8 @@ int init(int lastscore)
 		if (click)
 		{
 			if (hover == 0) return 1;       // 新游戏
-			if (hover == 1) return 2;       // 设置
-			if (hover == 2) return 0;       // 退出
+			if (hover == 1) return 0;       // 退出
+			if (hover == 2) return 2;       // 设置
 		}
 
 		Sleep(16);

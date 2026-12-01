@@ -4,8 +4,8 @@
 /*
  * 设置界面
  *
- * 原版的三条滑条点击区域互相重叠，而且没有“当前值”的反馈。
- * 这里保留标尺 + 角色头像的样式，但把每一行拆成独立区域，点哪一格就是哪一格。
+ * 恢复原版的白底：黑色标题、灰色刻度、青绿色选中状态。
+ * 保留“角色头像 + 标尺”的样式，但把每一行拆成独立区域。
  */
 
 #define TRACK_X1 320
@@ -64,26 +64,16 @@ static int currentIndex(int row)
 
 static void drawSettings(int hoverBack, IMAGE thumb[3], int hasThumb[3])
 {
-	// 背景
-	for (int y = 0; y < SCREEN_H; y++)
-	{
-		int r = 7 + y * 8 / SCREEN_H;
-		int g = 12 + y * 18 / SCREEN_H;
-		int b = 22 + y * 24 / SCREEN_H;
-		setlinecolor(RGB(r, g, b));
-		line(0, y, SCREEN_W - 1, y);
-	}
-	setlinecolor(RGB(12, 30, 38));
-	for (int x = 0; x < SCREEN_W; x += 40)
-		line(x, 0, x, SCREEN_H);
+	setbkcolor(WHITE);
+	cleardevice();
 
 	setbkmode(TRANSPARENT);
 	settextstyle(42, 0, _T("微软雅黑"));
-	settextcolor(RGB(0, 235, 220));
+	settextcolor(RGB(0, 110, 125));
 	outtextxy(60, 36, _T("SETTINGS"));
 
 	settextstyle(14, 0, _T("微软雅黑"));
-	settextcolor(RGB(100, 145, 155));
+	settextcolor(RGB(90, 105, 110));
 	outtextxy(62, 88, _T("点击刻度调整，设置立即生效 / CLICK A TICK TO APPLY"));
 
 	for (int row = 0; row < 3; row++)
@@ -92,7 +82,7 @@ static void drawSettings(int hoverBack, IMAGE thumb[3], int hasThumb[3])
 		int idx = currentIndex(row);
 
 		settextstyle(24, 0, _T("微软雅黑"));
-		settextcolor(RGB(210, 240, 240));
+		settextcolor(RGB(30, 35, 40));
 		outtextxy(62, y - 18, rowName[row]);
 
 		TCHAR vbuf[32];
@@ -104,31 +94,31 @@ static void drawSettings(int hoverBack, IMAGE thumb[3], int hasThumb[3])
 			swprintf_s(vbuf, _countof(vbuf), _T("%.2gx"), demagex);
 
 		settextstyle(18, 0, _T("微软雅黑"));
-		settextcolor(RGB(240, 210, 120));
+		settextcolor(RGB(200, 100, 20));
 		outtextxy(62, y + 18, vbuf);
 
-		// 轨道
-		setlinecolor(RGB(48, 78, 88));
+		// 灰色轨道
+		setlinecolor(RGB(175, 185, 190));
 		line(TRACK_X1, y, TRACK_X2, y);
 
 		for (int i = 0; i < 5; i++)
 		{
 			int tx = TRACK_X1 + i * TRACK_STEP;
-			setlinecolor(i == idx ? RGB(0, 220, 190) : RGB(60, 96, 106));
+			setlinecolor(i == idx ? RGB(0, 150, 160) : RGB(125, 135, 140));
 			line(tx, y - 10, tx, y + 10);
 
 			settextstyle(14, 0, _T("微软雅黑"));
-			settextcolor(i == idx ? RGB(0, 230, 200) : RGB(95, 135, 145));
+			settextcolor(i == idx ? RGB(0, 130, 145) : RGB(100, 110, 115));
 			outtextxy(tx - 8, y + 18, tickText[row][i]);
 		}
 
 		// 已选中的一段 + 滑块
 		int px = TRACK_X1 + idx * TRACK_STEP;
-		setlinecolor(RGB(0, 210, 180));
+		setlinecolor(RGB(0, 150, 160));
 		line(TRACK_X1, y, px, y);
-		setfillcolor(RGB(0, 235, 200));
+		setfillcolor(RGB(0, 165, 175));
 		fillcircle(px, y, 8);
-		setfillcolor(RGB(8, 20, 26));
+		setfillcolor(WHITE);
 		fillcircle(px, y, 4);
 
 		// 角色头像
@@ -138,25 +128,25 @@ static void drawSettings(int hoverBack, IMAGE thumb[3], int hasThumb[3])
 		}
 		else
 		{
-			setfillcolor(RGB(20, 45, 55));
+			setfillcolor(RGB(235, 240, 240));
 			fillcircle(px, y - 80, 34);
 			settextstyle(14, 0, _T("微软雅黑"));
-			settextcolor(RGB(100, 145, 155));
+			settextcolor(RGB(110, 125, 130));
 			outtextxy(px - 20, y - 88, _T("NO IMG"));
 		}
 	}
 
 	// 返回按钮
-	setfillcolor(hoverBack ? RGB(30, 78, 70) : RGB(12, 32, 38));
+	setfillcolor(hoverBack ? RGB(215, 240, 235) : RGB(238, 240, 240));
 	fillrectangle(BACK_X1, BACK_Y1, BACK_X2, BACK_Y2);
-	setlinecolor(hoverBack ? RGB(120, 255, 220) : RGB(0, 150, 150));
+	setlinecolor(RGB(0, 140, 155));
 	rectangle(BACK_X1, BACK_Y1, BACK_X2, BACK_Y2);
 	settextstyle(22, 0, _T("微软雅黑"));
-	settextcolor(hoverBack ? RGB(150, 255, 230) : RGB(0, 220, 200));
+	settextcolor(RGB(0, 110, 125));
 	outtextxy(BACK_X1 + 30, BACK_Y1 + 12, _T("BACK"));
 
 	settextstyle(13, 0, _T("微软雅黑"));
-	settextcolor(RGB(80, 115, 125));
+	settextcolor(RGB(110, 120, 125));
 	outtextxy(60, 700, _T("SPEED 速度  ·  SENSITIVITY 灵敏度  ·  DAMAGE 伤害"));
 }
 
@@ -184,6 +174,7 @@ int set(void)
 
 	mouseShow(1);
 	flushmessage(EX_MOUSE);
+	setbkcolor(WHITE);
 
 	drawSettings(0, thumb, hasThumb);
 	int lastHover = 0;

@@ -2,7 +2,7 @@
 ; 安装到当前用户目录，不需要管理员权限。
 
 #define MyAppName "3D 狂暴牢八"
-#define MyAppVersion "1.1"
+#define MyAppVersion "1.2"
 #define MyAppPublisher "Yang Qihang"
 #define MyAppURL "https://github.com/qihangyang08-glitch/3D--"
 #define MyAppExeName "3D.exe"
@@ -29,7 +29,7 @@ SolidCompression=yes
 WizardStyle=modern
 MinVersion=10.0
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.2.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 CloseApplications=yes

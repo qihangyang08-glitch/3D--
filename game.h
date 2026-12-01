@@ -92,7 +92,7 @@ int  hit(Enemy enemy[], short* G);
 double wallDistance(const double o[3], const double d[3], double maxT);
 
 // 界面
-int  init(int lastscore);
+int  init(void);
 int  set(void);
 void stui(int keyb, int goal, int tm, int reloading);
 void minimap(Enemy enemy[]);
