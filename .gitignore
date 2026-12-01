@@ -1,0 +1,26 @@
+# Visual Studio 生成目录
+.vs/
+Debug/
+Release/
+x64/
+Win32/
+bin/
+obj/
+*.user
+*.aps
+*.suo
+*.VC.db
+*.VC.VC.opendb
+*.ipch
+*.ilk
+*.pdb
+*.obj
+*.exe
+*.msi
+*.cab
+*.log
+
+# 系统/编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
