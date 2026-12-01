@@ -5,8 +5,15 @@
 *.vcxproj text eol=crlf
 *.filters text eol=crlf
 *.sln text eol=crlf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+*.bat text eol=crlf
+*.isl text eol=crlf
 *.rc -text
+3D_mingw.rc text eol=crlf
 *.png binary
 *.jpg binary
 *.ico binary
 *.mp3 binary
+*.a binary
+*.exe binary

@@ -138,7 +138,7 @@ int init(int lastscore)
 	settextstyle(14, 0, _T("微软雅黑"));
 	settextcolor(RGB(95, 135, 145));
 	outtextxy(42, 286, _T("A SMALL SHOOTING RANGE, REBUILT."));
-	outtextxy(42, 700, _T("v2.0  ·  2024 — 2026"));
+	outtextxy(42, 700, _T("v1.1  ·  2024 — 2026"));
 	outtextxy(42, 728, _T("WASD 移动  ·  鼠标瞄准  ·  左键射击"));
 	outtextxy(42, 752, _T("R 换弹  ·  ESC 返回菜单"));
 

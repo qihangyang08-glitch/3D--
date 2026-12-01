@@ -16,6 +16,8 @@ obj/
 *.pdb
 *.obj
 *.exe
+!release/
+!release/*.exe
 *.msi
 *.cab
 *.log

@@ -1,0 +1,2 @@
+// MinGW windres 用的精简资源脚本（3D.rc 是 MSVC 的 UTF-16 版本）
+101 ICON "icon.ico"

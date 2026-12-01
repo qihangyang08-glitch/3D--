@@ -1,0 +1,14 @@
+EasyX for MinGW
+===============
+
+版本：easyx4mingw_25.9.10
+来源：https://easyx.cn/download/easyx4mingw_25.9.10.zip
+说明：https://go.easyx.cn/easyx-for-mingw
+
+这里只保留了 EasyX 官方提供的 MinGW 头文件和静态库，用于本项目的
+MinGW 构建（build_mingw.ps1）。EasyX 的版权归其作者所有，仅用于
+个人学习和本项目构建；请遵循 EasyX 的授权条款。
+
+- include/easyx.h, include/graphics.h
+- lib32/libeasyx.a, lib32/libeasyxw.a
+- lib64/libeasyx.a, lib64/libeasyxw.a

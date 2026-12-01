@@ -3,11 +3,32 @@
 > 大一时的第一个交互程序：用 C++ 和 EasyX 写的第一人称射击小游戏。
 > 2024 年夏天开始，2026 年毕业前做一次整理，把当年没做完的东西补上。
 
-![场地俯视图](docs/map.png)
+**直接下载安装包：** [3D狂暴牢八_Setup_v1.1.exe](release/3D狂暴牢八_Setup_v1.1.exe)（约 3.3 MB）
+安装包已静态链接 EasyX 和 MinGW，**不需要安装 Visual Studio、EasyX 或 VC++ 运行库**。
+
+![开始界面](docs/screenshot-menu.png)
+
+![游戏画面](docs/screenshot-game.png)
 
 这是一个很小的“打靶场”：玩家在一个由方块组成的场地里移动，用鼠标转动视角，
 左键射击四周的靶子，100 秒内尽可能拿高分。没有贴图、没有光照、没有物理引擎，
-所有画面都是 EasyX 的多边形和圆。
+所有场景画面都是 EasyX 的多边形和圆。
+
+---
+
+## 先回答：必须装 VS 吗？
+
+**运行：不需要。** 安装包是静态链接的，普通 Windows 10/11 x64 自带系统运行库即可。
+
+**编译：需要编译器，但不一定要 Visual Studio。**
+
+- Windows 自带的 `msvcrt.dll` / `ucrtbase.dll` 只是“运行库”，负责让程序跑起来，不包含编译器；
+- 编译可以用 **MSVC**（Visual Studio 或 Build Tools），也可以用 **MinGW-w64**；
+- 本仓库现在自带 **EasyX4MinGW**（EasyX 官方 MinGW 适配库）和 `build_mingw.ps1`，
+  装一个便携的 WinLibs 就能编译，**不需要管理员权限，也不需要 VS**；
+- 原来的 VS2022 工程仍然保留，想用 VS 也可以。
+
+EasyX4MinGW 只支持 **MSVCRT** 版本的 MinGW，所以下面的 WinLibs 命令用的是 MSVCRT 版。
 
 ---
 
@@ -116,9 +137,11 @@ double tz = dx * sy + dz * cy;
 
 ```text
 3D狂暴牢八/
-├─ 3D狂暴牢八.sln          Visual Studio 2022 解决方案
-├─ 3D.vcxproj              工程配置（Win32/x64，Debug/Release，Unicode）
-├─ 3D.rc / resource.h      图标资源
+├─ 3D狂暴牢八.sln          Visual Studio 2022 解决方案（可选）
+├─ 3D.vcxproj              MSVC 工程配置
+├─ build_mingw.ps1/.bat    MinGW 一键构建（不需要 VS）
+├─ mingw_main.cpp          MinGW 的 WinMain 入口
+├─ 3D_mingw.rc             MinGW 图标资源
 ├─ game.h                  公共类型、常量、全局状态、函数声明
 ├─ main.cpp                主循环、输入、音乐、结算
 ├─ SetMap.cpp              地图数据 + 世界顶点缓存 + 靶子复位
@@ -134,57 +157,92 @@ double tz = dx * sy + dz * cy;
 ├─ icon.ico                从旧目录找回的图标
 ├─ 牢八.png / 老八.mp3      原来的素材
 ├─ KOMARI.jpg / YANAMI.jpg / YAKISHIO.jpg
-└─ docs/map.png            场地俯视图
+├─ third_party/easyx4mingw EasyX 官方 MinGW 库（约 600 KB）
+├─ installer/              Inno Setup 安装包脚本 + 中文语言文件
+├─ release/                生成的安装包
+└─ docs/                   场地俯视图 + 实际运行截图
 ```
 
 ---
 
-## 编译与运行
+## 运行与构建
 
-环境：
+### 方式 A：直接安装（普通玩家）
 
-- Windows 10/11
-- Visual Studio 2022（v143 工具集）
-- **EasyX 2024**（提供 `graphics.h` 和 `EasyXa.lib` / `EasyXw.lib`）
+双击 [release/3D狂暴牢八_Setup_v1.1.exe](release/3D狂暴牢八_Setup_v1.1.exe)。
 
-步骤：
+- 默认安装到 `%LOCALAPPDATA%\Programs\3D狂暴牢八`；
+- 不需要管理员权限；
+- 自带开始菜单快捷方式，桌面快捷方式可选；
+- 自带卸载程序；
+- 游戏 exe 静态链接，只依赖 Windows 系统 DLL。
 
-1. 安装 EasyX：<https://easyx.cn>（安装器会自动把头文件和库放进 Visual Studio）。
-2. 打开 `3D狂暴牢八.sln`。
-3. 选择 `x64` + `Debug` 或 `Release`，按 `F5`。
-4. 生成后，`CopyAssets` 会把 `*.png`、`*.jpg`、`*.mp3` 复制到 `bin\<平台>\<配置>\`，所以直接运行 exe 也能找到素材。
+安装包没有代码签名，Windows SmartScreen 可能提示“未知发布者”；选择“更多信息 → 仍要运行”即可。
 
-说明：
+安装包 SHA-256 校验值见 [release/SHA256SUMS.txt](release/SHA256SUMS.txt)。
 
-- 工程使用 Unicode 字符集和 `/utf-8`，源码是 UTF-8；中文路径/中文素材可以正常加载。
-- 仓库**不附带 EasyX 的二进制库**，依赖方式和大一那版一致：安装 EasyX 后由 Visual Studio 链接。这样仓库里只有自己的代码和素材。
-- 如果用的是 VS2019，把 `3D.vcxproj` 里的 `PlatformToolset` 从 `v143` 改成 `v142`。
-- 如果 EasyX 安装后仍然提示找不到 `graphics.h`，检查 VS 安装器里是否装了“使用 C++ 的桌面开发”，以及 EasyX 是否装到了当前 VS 实例。
+### 方式 B：MinGW 构建（不需要 VS）
+
+```powershell
+winget install BrechtSanders.WinLibs.POSIX.MSVCRT.LLVM
+cd 3D狂暴牢八
+.\build_mingw.bat
+```
+
+或者：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build_mingw.ps1
+```
+
+- 脚本会自动在 PATH 和 WinGet 安装目录里找 `g++`；
+- 如果 MinGW 在别处：`.\build_mingw.ps1 -MinGW "D:\mingw64"`；
+- 输出：`bin\mingw-x64\Release\3D.exe`，素材会自动复制到同目录；
+- 链接 EasyX 使用的是仓库内的 `third_party/easyx4mingw/lib64/libeasyxw.a`；
+- `-static` 静态链接，生成的 exe 不再需要 MinGW DLL。
+
+> EasyX4MinGW 要求 MSVCRT 版 MinGW；不要用 UCRT 版或 MSYS2 的 UCRT 环境。
+
+### 方式 C：Visual Studio（可选）
+
+1. 安装 Visual Studio 2022（v143）；
+2. 安装 [EasyX 2024](https://easyx.cn)；
+3. 打开 `3D狂暴牢八.sln`，选择 x64，按 F5。
+
+VS 工程仍使用本机安装的 EasyX，不把 MSVC 二进制库塞进仓库。
+
+### 重新生成安装包
+
+```powershell
+cd installer
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "3D狂暴牢八.iss"
+```
+
+输出在 `release\`。脚本使用 `PrivilegesRequired=lowest`，安装到当前用户目录。
 
 ---
 
-## 原始版本
+## 验证情况
 
-整理前的代码完整保留在 Git 历史里：
+已在 Windows 11（2560×1440）上实际完成：
 
-```bash
-git show v0-original
-# 或者
-git checkout v0-original
-```
+- WinLibs GCC 16.2.0（MSVCRT）+ EasyX4MinGW 25.9.10 编译通过；
+- Release exe 启动、菜单、开始游戏、小地图、HUD 均正常；
+- Inno Setup 6.7.3 生成安装包；
+- 静默安装到测试目录后，安装版 exe 能正常加载封面并启动。
 
-第一个提交是 2024 年那版的原样归档（包括当时的 GBK 编码），第二个提交才是这次整理。
-这样既能看到“当年是怎么写的”，也能看到“现在改成了什么”。
+截图就是实际运行画面，不是手绘或模拟图。
 
 ---
 
 ## 已知限制
 
-- EasyX 只支持 Windows + MSVC，这不是跨平台项目；
+- EasyX 只支持 Windows + MSVC/MinGW，不是跨平台项目；
 - 没有纹理、光照、阴影，块面颜色只是简单的方向光 + 距离雾；
 - 遮挡使用“面中心排序”的画家算法，不是逐像素 Z-buffer，极端角度下两个大面可能有排序瑕疵；
 - 靶子是 billboard 圆，不是真 3D 模型；
-- 音频用 MCI 播放 `老八.mp3`，个别系统对中文长路径支持不好时会静默失败，不影响游戏。
+- 音频用 MCI 播放 `老八.mp3`，个别系统对中文长路径支持不好时会静默失败，不影响游戏；
+- 安装包未做代码签名。
 
 ---
 
@@ -192,3 +250,6 @@ git checkout v0-original
 
 `cover.jpg`、`牢八.png`、`老八.mp3`、三张角色头像均来自当年的个人素材，仅用于学习/纪念，
 角色和梗的版权归原作者所有，请勿商用。
+
+EasyX4MinGW 的版权归 EasyX 作者所有，来源和版本记录在
+`third_party/easyx4mingw/SOURCE.txt`。
