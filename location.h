@@ -1,5 +1,8 @@
-#ifndef LOCATION_h
+﻿#ifndef LOCATION_H
 #define LOCATION_H
-int location(short keyb,int**** cl,struct Enemy* enemy);
-#endif
 
+#include "game.h"
+
+int location(short keyb, double dt);
+
+#endif

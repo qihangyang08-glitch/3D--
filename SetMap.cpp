@@ -1,203 +1,96 @@
-#include<stdio.h>
-#include <stdlib.h>
-int clct[3] = { 500,100,0};//�������,����۸�Ϊ100//�����趨�˵İ뾶����ͶӰ�棬Ϊ10
-int wlocation[10][5][4][3];
-//����������ϵ�У�xozϵΪ��ƽ�棬yΪ�߶�
-struct Enemy//���ӽṹ��
+﻿#include "game.h"
+
+/*
+ * 世界地图
+ *
+ * 原版用 10 个“正方形柱子”拼场地，而且每帧把顶点拷进 int**** 里做旋转、平移。
+ * 这里改成“数据表 + 一次性生成顶点缓存”：
+ *   - 前 10 块完全保留原版的位置和高度；
+ *   - 后 4 块是新增的外墙，把原本可以走穿的场地真正围起来。
+ * 地图数据只在启动时生成一次，之后只读，不再参与任何累积变换。
+ */
+
+const Box g_map[MAP_N] =
 {
-	int life;//����ֵ
-	int lct[3];//����
-	int avi;
+	// 原版外围的 6 根角柱
+	{  250,   500,   500,   750, 250 },
+	{ 2000,   500,  2250,   750, 250 },
+	{    0,  1000,   250,  1250, 250 },
+	{ 2250,  1000,  2500,  1250, 250 },
+	{  250,  1750,   500,  2000, 250 },
+	{ 2000,  1750,  2250,  2000, 250 },
+
+	// 原版中央的 4 个高台
+	{  500,   500,  1000,  1000, 500 },
+	{ 1500,   500,  2000,  1000, 500 },
+	{  500,  1500,  1000,  2000, 500 },
+	{ 1500,  1500,  2000,  2000, 500 },
+
+	// 新加的 4 面外墙：让“场地”有边界，小地图也才完整
+	{ -250,     0,     0,  2250, 300 },
+	{ 2500,     0,  2750,  2250, 300 },
+	{ -250,  -250,  2750,     0, 300 },
+	{ -250,  2250,  2750,  2500, 300 }
 };
-int**** SetMap(Enemy* enemy) 
+
+// 世界顶点缓存：[块][面][顶点][x/y/z]
+int g_wlocation[MAP_N][FACE_N][VERT_N][3];
+
+void SetMap(void)
 {
-	int**** cl = (int****)malloc(10 * sizeof(int***));
-	if (cl == NULL)
+	// 每个立方体的 5 个可见面（底面贴地，不需要画）
+	static const int faceIdx[FACE_N][VERT_N] =
 	{
-		return NULL; // �ڴ����ʧ�ܣ�����NULL
-	}
-	int i, j, k, n, m, wd, s[8][3], a[4];
-	for (i = 0; i < 10; i++) {
-		cl[i] = (int***)malloc(5 * sizeof(int**));
-		if (cl[i] == NULL) 
-		{
-			// �ͷ�֮ǰ������ڴ�
-			for (j = 0; j < i; j++) {
-				free(cl[j]);
-			}
-			free(cl);
-			return NULL; // �ڴ����ʧ�ܣ�����NULL
-		}
+		{ 0, 4, 5, 1 },     // -z 面
+		{ 3, 2, 6, 7 },     // +z 面
+		{ 0, 3, 7, 4 },     // -x 面
+		{ 1, 5, 6, 2 },     // +x 面
+		{ 4, 7, 6, 5 }      // +y 顶面
+	};
 
-		for (j = 0; j < 5; j++) 
-		{
-			cl[i][j] = (int**)malloc(4 * sizeof(int*));
-			if (cl[i][j] == NULL)
-			{
-				// �ͷ�֮ǰ������ڴ�
-				for (k = 0; k < 5; k++) 
-				{
-					free(cl[i][k]);
-				}
-				for (k = 0; k < 10; k++) 
-				{
-					free(cl[k]);
-				}
-				free(cl);
-				return NULL; // �ڴ����ʧ�ܣ�����NULL
-			}
+	int i, j, k, v;
+	for (i = 0; i < MAP_N; i++)
+	{
+		int x1 = g_map[i].x1, z1 = g_map[i].z1;
+		int x2 = g_map[i].x2, z2 = g_map[i].z2;
+		int h = g_map[i].h;
 
-			for (k = 0; k < 4; k++) 
+		// 立方体的 8 个顶点，0~3 在地面，4~7 在顶部
+		int V[8][3] =
+		{
+			{ x1, 0, z1 }, { x2, 0, z1 }, { x2, 0, z2 }, { x1, 0, z2 },
+			{ x1, h, z1 }, { x2, h, z1 }, { x2, h, z2 }, { x1, h, z2 }
+		};
+
+		for (j = 0; j < FACE_N; j++)
+			for (k = 0; k < VERT_N; k++)
 			{
-				cl[i][j][k] = (int*)malloc(3 * sizeof(int));
-				if (cl[i][j][k] == NULL) 
-				{
-					// �ͷ�֮ǰ������ڴ�
-					for (k = 0; k < 4; k++) 
-					{
-						free(cl[i][j][k]);
-					}
-					for (k = 0; k < 5; k++) 
-					{
-						free(cl[i][k]);
-					}
-					for (k = 0; k < 10; k++) 
-					{
-						free(cl[k]);
-					}
-					free(cl);
-					return NULL; // �ڴ����ʧ�ܣ�����NULL
-				}
+				v = faceIdx[j][k];
+				for (int c = 0; c < 3; c++)
+					g_wlocation[i][j][k][c] = V[v][c];
 			}
-		}
 	}
-	//��ʼ��
-	//s[8][3]Ϊ������İ˸���
-	for (i = 0; i < 10; i++)
+}
+
+void ResetEnemies(Enemy enemy[])
+{
+	// 靶子固定在场地四周，和原版同一批位置；左右两个稍微内收，避免嵌进新外墙
+	static const double spawn[6][3] =
 	{
-		for (j = 0; j < 8; j++)
-			for (k = 0; k < 3; k++)
-				s[j][k] = 0;//��ʼ��y��Ϊ0
-		if (i < 6)
-		{
-			wd = 250;
-			if (i == 0 || i == 1)
-			{
-				s[0][2] = 500;
-				s[0][0] = (i == 0) ? 250 : 2000;
-			}
-			else if (i == 2 || i == 3)
-			{
-				s[0][2] = 1000;
-				s[0][0] = (i == 2) ? 0 : 2250;
-			}
-			else if (i == 4 || i == 5)
-			{
-				s[0][2] = 1750;
-				s[0][0] = (i == 4) ? 250 : 2000;
-			}
-		}
-		else
-		{
-			wd = 500;
-			if (i == 6 || i == 7)
-			{
-				s[0][2] = 500;
-				s[0][0] = (i == 6) ? 500 : 1500;
-			}
-			else if (i == 8 || i == 9)
-			{
-				s[0][2] = 1500;
-				s[0][0] = (i == 8) ? 500 : 1500;
-			}
-		}
-		for (m = 1; m < 8; m++)
-		{
-			//Ϊ�����߸���涨����
-			switch (m % 4) 
-			{
-			case 0:
-				s[m][0] = s[0][0];
-				s[m][2] = s[0][2];
-				break;
-			case 1:
-				s[m][0] = s[0][0] + wd;
-				s[m][2] = s[0][2];
-				break;
-			case 2:
-				s[m][0] = s[0][0] + wd;
-				s[m][2] = s[0][2] + wd;
-				break;
-			case 3:
-				s[m][0] = s[0][0];
-				s[m][2] = s[0][2] + wd;
-				break;
-			}
-			if (m >= 4)
-				s[m][1] = wd;//ͳһ����y�߶�
-		}
-		for (j = 0; j < 5; j++)
-		{
-			//Ϊÿ������䶥�����
-			for (n = 0; n < 4; n++)
-				a[n] = 0;
-			switch (j) 
-			{
-			case 0:
-				a[0] = 0;
-				a[1] = 4;
-				a[2] = 5;
-				a[3] = 1;
-				break;
-			case 1:
-				a[0] = 2;
-				a[1] = 6;
-				a[2] = 7;
-				a[3] = 3;
-				break;
-			case 2:
-				a[0] = 3;
-				a[1] = 7;
-				a[2] = 4;
-				a[3] = 0;
-				break;
-			case 3:
-				a[0] = 1;
-				a[1] = 5;
-				a[2] = 6;
-				a[3] = 2;
-				break;
-			case 4:
-				a[0] = 4;
-				a[1] = 7;
-				a[2] = 6;
-				a[3] = 5;
-				break;
-			}
-			//Ϊ��ǰ���ÿ����������Ӧ��������
-			for (n = 0; n < 4; n++)
-				for (k = 0; k < 3; k++)
-					wlocation[i][j][n][k] = s[a[n]][k];
-		}
-	}
-	int m1,w[4], chge[3] = { 0 };
-	w[3] = 1;
-	chge[0] = clct[0];
-	chge[1] = clct[1];
-	chge[2] = clct[2];
-	for(i=0;i<10;i++)
-		for(j=0;j<4;j++)
-			for(k=0;k<4;k++)
-			{
-				cl[i][j][k][0] = wlocation[i][j][k][0] - chge[0];
-				cl[i][j][k][1] = wlocation[i][j][k][1] - chge[1];
-				cl[i][j][k][2] = wlocation[i][j][k][2] - chge[2];
-			}
-	for (i = 0; i < 6; i++)
+		{  125.0, EYE_H, 2000.0 },
+		{ 1150.0, EYE_H, 2000.0 },
+		{ 1350.0, EYE_H, 2000.0 },
+		{ 2375.0, EYE_H, 2000.0 },
+		{   50.0, EYE_H, 1350.0 },
+		{ 2450.0, EYE_H, 1350.0 }
+	};
+
+	for (int i = 0; i < 6; i++)
 	{
-		enemy[i].lct[0] -= chge[0];
-		enemy[i].lct[1] -= chge[1];
-		enemy[i].lct[2] -= chge[2];
+		enemy[i].life = 4;
+		enemy[i].avi = 1;           // 1 绿 / 0 金 / -1 红
+		enemy[i].flash = 0;
+		for (int c = 0; c < 3; c++)
+			enemy[i].lct[c] = spawn[i][c];
 	}
-    return cl; // ����ָ����ά�����׵�ַ��ָ��
 }

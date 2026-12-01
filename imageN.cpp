@@ -1,173 +1,236 @@
-#include<math.h>
-#include<graphics.h>
-#include<stdlib.h>
-#include"SetMap.h"
-#include"location.h"
-#define PI 3.14159265
-struct linkpoint
+﻿#include "game.h"
+#include <string.h>
+
+/*
+ * 场景渲染
+ *
+ * 原版的投影是 p = 500 * x / sqrt(x*x + z*z)：
+ *   - 它只用 xz 平面距离，不是真正的深度；
+ *   - 所有面按数组顺序直接画，近处的墙会被远处的墙盖住；
+ *   - 没有近平面裁剪，绕到墙后面就会画出鬼影。
+ *
+ * 这里保留“纯 C + EasyX 多边形填充”的做法，但把流程补完整：
+ *   世界坐标 -> 相机空间 -> 近平面裁剪 -> 透视投影 -> 按深度从远到近画。
+ */
+
+struct FaceDraw
 {
-	float point[2];
-	struct linkpoint* next;
+	POINT pts[8];
+	int n;
+	double depth;
+	COLORREF color;
 };
-typedef struct
+
+// 画一条世界空间里的线段（地面网格用），必要时裁剪到近平面
+static void drawWorldLine(double x1, double y1, double z1,
+	double x2, double y2, double z2)
 {
-	double m[3][3];
-} Matrix3x3;
+	double ax, ay, az, bx, by, bz;
+	worldToView(x1, y1, z1, &ax, &ay, &az);
+	worldToView(x2, y2, z2, &bx, &by, &bz);
 
-void imageN( int**** cl,ExMessage mouse,int my)
+	if (az < NEAR_Z && bz < NEAR_Z)
+		return;
+
+	if (az < NEAR_Z)
+	{
+		double t = (NEAR_Z - az) / (bz - az);
+		ax += (bx - ax) * t;
+		ay += (by - ay) * t;
+		az = NEAR_Z;
+	}
+	else if (bz < NEAR_Z)
+	{
+		double t = (NEAR_Z - bz) / (az - bz);
+		bx += (ax - bx) * t;
+		by += (ay - by) * t;
+		bz = NEAR_Z;
+	}
+
+	int sx1 = (int)(SCREEN_W / 2.0 + FOCAL * ax / az);
+	int sy1 = (int)(SCREEN_H / 2.0 - FOCAL * ay / az);
+	int sx2 = (int)(SCREEN_W / 2.0 + FOCAL * bx / bz);
+	int sy2 = (int)(SCREEN_H / 2.0 - FOCAL * by / bz);
+	line(sx1, sy1, sx2, sy2);
+}
+
+// 地面网格：给“上下看”一个可靠的参照，否则抬头低头只有黑色
+static void drawFloor(void)
 {
-	setfillcolor(CYAN);
-	//�ڴ˺�����ʵ������任��͸��ͶӰ
-	int  i, j, k,kk, n1 = 0, m1, m2, m3, m4;
-	int* points;
-	int n = 0;//�ڵ�
-	float d, x, y, z;//���룬x��z
-	float delta, itsec[3] = { 0 };//������������
-	float A, B, C, limit[4][3] = { 1,0,500,0,1,-400,1,0,-500,0,1,400 };//���߷���,�����			
-	struct linkpoint* head = NULL;
-	struct linkpoint* q = NULL;
-	struct linkpoint* v = NULL;
-	struct linkpoint* p = NULL;
-	int cll[10][5][4][3];
-	//�ü�
-	for (i = 0; i < 10; i++)
-		for (j = 0; j < 5; j++)
-			for (k = 0; k < 4; k++)
-				for (n = 0; n < 3; n++)
-					cll[i][j][k][n] = cl[i][j][k][n];
-	/*
+	int x, z;
 
-	Matrix3x3 rx;
-	float cx, sx, a[3] = { 0 };
-	if (mouse.message == 0x0200)
-	{
-		x = -(mouse.y - my) / 2;
-		cx = cos(x * PI / 180);
-		sx = sin(x * PI / 180);
-		rx.m[0][0] = 1.0;
-		rx.m[1][1] = cx;
-		rx.m[1][2] = -sx;
-		rx.m[2][1] = sx;
-		rx.m[2][2] = cx;
-		rx.m[0][1] = 0;
-		rx.m[0][2] = 0;
-		rx.m[1][0] = 0;
-		rx.m[2][0] = 0;
-		for (i = 0; i < 10; i++)
-			for (j = 0; j < 4; j++)
-				for (k = 0; k < 4; k++)
-				{
-					a[0] = rx.m[0][0] * cll[i][j][k][0] + rx.m[0][1] * cll[i][j][k][1] + rx.m[0][2] * cll[i][j][k][2];
-					a[1] = rx.m[1][0] * cll[i][j][k][0] + rx.m[1][1] * cll[i][j][k][1] + rx.m[1][2] * cll[i][j][k][2];
-					a[2] = rx.m[2][0] * cll[i][j][k][0] + rx.m[2][1] * cll[i][j][k][1] + rx.m[2][2] * cll[i][j][k][2];
-					cll[i][j][k][0] = a[0];
-					cll[i][j][k][1] = a[1];
-					cll[i][j][k][2] = a[2];
-				}
-	}*/
+	setlinecolor(RGB(0, 52, 62));
+	for (x = WORLD_MIN_X; x <= WORLD_MAX_X; x += 250)
+		drawWorldLine(x, 0, WORLD_MIN_Z, x, 0, WORLD_MAX_Z);
+	for (z = WORLD_MIN_Z; z <= WORLD_MAX_Z; z += 250)
+		drawWorldLine(WORLD_MIN_X, 0, z, WORLD_MAX_X, 0, z);
 
-	for (i =0; i < 10; i++)
+	// 场地边界描边
+	setlinecolor(RGB(0, 105, 130));
+	drawWorldLine(WORLD_MIN_X, 0, WORLD_MIN_Z, WORLD_MAX_X, 0, WORLD_MIN_Z);
+	drawWorldLine(WORLD_MIN_X, 0, WORLD_MAX_Z, WORLD_MAX_X, 0, WORLD_MAX_Z);
+	drawWorldLine(WORLD_MIN_X, 0, WORLD_MIN_Z, WORLD_MIN_X, 0, WORLD_MAX_Z);
+	drawWorldLine(WORLD_MAX_X, 0, WORLD_MIN_Z, WORLD_MAX_X, 0, WORLD_MAX_Z);
+}
+
+// 简单的方向光 + 距离雾，让立方体的几个面能区分开
+static COLORREF faceColor(int box, double nx, double ny, double nz, double depth)
+{
+	double lx = 0.36, ly = 0.86, lz = 0.36;
+	double ll = sqrt(lx * lx + ly * ly + lz * lz);
+	lx /= ll; ly /= ll; lz /= ll;
+
+	double light = nx * lx + ny * ly + nz * lz;
+	if (light < 0.0) light = 0.0;
+
+	double k = 0.42 + 0.58 * light;
+
+	// 外墙用偏灰的蓝绿色，和原来的青绿色柱子区分
+	double br = 4, bg = 150, bb = 168;
+	if (box >= 10)
 	{
-		for (j = 0; j < 4; j++)
+		br = 76; bg = 108; bb = 122;
+	}
+
+	double fog = depth / 4000.0;
+	if (fog > 0.55) fog = 0.55;
+
+	int r = (int)(br * k * (1 - fog) + 3 * fog);
+	int g = (int)(bg * k * (1 - fog) + 9 * fog);
+	int b = (int)(bb * k * (1 - fog) + 15 * fog);
+
+	if (r > 255) r = 255;
+	if (g > 255) g = 255;
+	if (b > 255) b = 255;
+	return RGB(r, g, b);
+}
+
+void imageN(void)
+{
+	static FaceDraw fds[MAP_N * FACE_N];
+	int count = 0;
+
+	cleardevice();
+	drawFloor();
+
+	for (int i = 0; i < MAP_N; i++)
+	{
+		for (int f = 0; f < FACE_N; f++)
 		{
-			n = 0;
-			m1 = 0;
-			p = (struct linkpoint*)malloc(sizeof(struct linkpoint));
-			head = p;
-			for (k = 0; k < 4; k++)
+			int (*vv)[3] = g_wlocation[i][f];
+			double p[4][3];
+
+			for (int v = 0; v < 4; v++)
+				for (int c = 0; c < 3; c++)
+					p[v][c] = (double)vv[v][c];
+
+			// 面法线（用前三个顶点）
+			double ux = p[1][0] - p[0][0];
+			double uy = p[1][1] - p[0][1];
+			double uz = p[1][2] - p[0][2];
+			double wx = p[2][0] - p[0][0];
+			double wy = p[2][1] - p[0][1];
+			double wz = p[2][2] - p[0][2];
+
+			double nx = uy * wz - uz * wy;
+			double ny = uz * wx - ux * wz;
+			double nz = ux * wy - uy * wx;
+			double nl = sqrt(nx * nx + ny * ny + nz * nz);
+			if (nl < 1e-9)
+				continue;
+			nx /= nl; ny /= nl; nz /= nl;
+
+			// 面中心
+			double cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4.0;
+			double cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4.0;
+			double cz = (p[0][2] + p[1][2] + p[2][2] + p[3][2]) / 4.0;
+
+			// 背面剔除：法线朝外，相机看不到背面
+			if (nx * (clct[0] - cx) + ny * (clct[1] - cy) + nz * (clct[2] - cz) <= 0.0)
+				continue;
+
+			// 转到相机空间
+			double q[4][3];
+			for (int v = 0; v < 4; v++)
+				worldToView(p[v][0], p[v][1], p[v][2], &q[v][0], &q[v][1], &q[v][2]);
+
+			// 近平面裁剪（Sutherland–Hodgman，只裁 z >= NEAR_Z 一个面）
+			double c[8][3];
+			int n = 0;
+			for (int v = 0; v < 4; v++)
 			{
-				x = cll[i][j][k][0];
-				y = cll[i][j][k][1];
-				z = cll[i][j][k][2];
-				if (z >= 0)//��ȫ������Ұǰ�������õ�������֮�����ߺ���Ļ�Ľ���
+				int a = v;
+				int b = (v + 1) % 4;
+				int ina = q[a][2] >= NEAR_Z;
+				int inb = q[b][2] >= NEAR_Z;
+
+				if (ina)
 				{
-					d = sqrt(x * x + z * z);
-					p->point[0] = (500.0 * cll[i][j][k][0]) / d;
-					p->point[1] = (500.0 * cll[i][j][k][1]) / d;//͸��
+					for (int k = 0; k < 3; k++)
+						c[n][k] = q[a][k];
 					n++;
-					if (k != 3)
-					{
-						q = (struct linkpoint*)malloc(sizeof(struct linkpoint));
-						p->next = q;
-						q->next = NULL;
-						p = q;
-					}
 				}
-				//����
-				else if(z<0)
+				if (ina != inb)
 				{
-					if (cll[i][j][(k == 3) ? 0 : (k + 1)][2] > 0)
-					{//��õ�����������Ĺ��ɵ�����ƽ��Ľ�����������������������
-						kk = (k == 3) ? 0 : (k + 1);
-						A = cll[i][j][kk][2] - cll[i][j][k][2];
-						B = cll[i][j][k][0] - cll[i][j][kk][0];
-						C = -A * cl[i][j][k][0] - B * cl[i][j][k][2];
-						//x = cl[i][j][kk][0] + (cl[i][j][kk][0] - cl[i][j][k][0]) * (cl[i][j][kk][2]) / (cl[i][j][kk][2] - cl[i][j][k][2]);
-						//y = cl[i][j][kk][1] + (cl[i][j][kk][1] - cl[i][j][k][1]) * (cl[i][j][kk][2]) / (cl[i][j][kk][2] - cl[i][j][k][2]);
-						x = -C / A;
-						y = cll[i][j][k][1];
-						d = fabs(x);
-						p->point[0] = (500 * x) / d;
-						p->point[1] = (500 * y) / d;
-						n++;
-						if (k != 3)
-						{
-							q = (struct linkpoint*)malloc(sizeof(struct linkpoint));
-							p->next = q;
-							q->next = NULL;
-							p = q;
-						}
-					}
-					if (cll[i][j][(k == 0) ? 3 : (k - 1)][2] > 0)
-					{
-						kk = (k == 0) ? 3 : (k - 1);
-						A = cll[i][j][kk][2] - cll[i][j][k][2];
-						B = cll[i][j][k][0] - cll[i][j][kk][0];
-						C = -A * cll[i][j][k][0] - B * cll[i][j][k][2];
-						//x = cl[i][j][kk][0] + (cl[i][j][kk][0] - cl[i][j][k][0]) * (cl[i][j][kk][2]) / (cl[i][j][kk][2] - cl[i][j][k][2]);
-						//y = cl[i][j][kk][1] + (cl[i][j][kk][1] - cl[i][j][k][1]) * (cl[i][j][kk][2]) / (cl[i][j][kk][2] - cl[i][j][k][2]);
-						x = -C / A;
-						y = cll[i][j][k][1];
-						d = fabs(x);
-						p->point[0] = (500 * x) / d;
-						p->point[1] = (500 * y) / d;
-						n++;
-						if (k != 3)
-						{
-							q = (struct linkpoint*)malloc(sizeof(struct linkpoint));
-							p->next = q;
-							q->next = NULL;
-							p = q;
-						}
-					}
+					double t = (NEAR_Z - q[a][2]) / (q[b][2] - q[a][2]);
+					for (int k = 0; k < 3; k++)
+						c[n][k] = q[a][k] + (q[b][k] - q[a][k]) * t;
+					n++;
 				}
-			}//Ϊ��ʼ���ĸ��㴴������
-			p->next = head;
-			p = head;//��һ��
-			m3 = 0;
-			n1 = 0;
-			points = (int*)malloc(n * 2 * sizeof(int));
-			if (n >=3)
+			}
+			if (n < 3)
+				continue;
+
+			// 投影
+			POINT pts[8];
+			double depth = 0.0;
+			int ok = 1;
+			int allLeft = 1, allRight = 1, allTop = 1, allBottom = 1;
+
+			for (int v = 0; v < n; v++)
 			{
-				for (m2 = 0; m2 < n; m2++)
+				if (c[v][2] < NEAR_Z)
 				{
-					*(points + n1) = (int)((p->point[0]) + 500);
-					*(points + n1 + 1) = (int)(400 - (p->point[1]));
-					p = p->next;
-					n1 += 2;
+					ok = 0;
+					break;
 				}
-				solidpolygon((POINT*)points, 4);
-			}
+				pts[v].x = (LONG)(SCREEN_W / 2.0 + FOCAL * c[v][0] / c[v][2]);
+				pts[v].y = (LONG)(SCREEN_H / 2.0 - FOCAL * c[v][1] / c[v][2]);
+				depth += c[v][2];
 
-
-			//�ͷŸ�����
-			p = head;
-			for (m2 = 0; m2 < n; m2++)
-			{
-				q = p->next;
-				free(p);
-				p = q;
+				if (pts[v].x >= 0)      allLeft = 0;
+				if (pts[v].x <= SCREEN_W) allRight = 0;
+				if (pts[v].y >= 0)      allTop = 0;
+				if (pts[v].y <= SCREEN_H) allBottom = 0;
 			}
+			if (!ok || allLeft || allRight || allTop || allBottom)
+				continue;
+
+			FaceDraw* fd = &fds[count];
+			fd->n = n;
+			fd->depth = depth / n;
+			fd->color = faceColor(i, nx, ny, nz, fd->depth);
+			memcpy(fd->pts, pts, n * sizeof(POINT));
+			count++;
 		}
+	}
+
+	// 画家算法：远的先画，近的后画（块之间没有互相穿插，按面中心排序足够）
+	for (int i = 1; i < count; i++)
+	{
+		FaceDraw key = fds[i];
+		int j = i - 1;
+		while (j >= 0 && fds[j].depth < key.depth)
+		{
+			fds[j + 1] = fds[j];
+			j--;
+		}
+		fds[j + 1] = key;
+	}
+
+	for (int i = 0; i < count; i++)
+	{
+		setfillcolor(fds[i].color);
+		fillpolygon(fds[i].pts, fds[i].n);
 	}
 }

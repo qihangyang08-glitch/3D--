@@ -1,5 +1,9 @@
-#ifndef SETMAP_h
+﻿#ifndef SETMAP_H
 #define SETMAP_H
-int**** SetMap(struct Enemy* enemy);
-#endif
 
+#include "game.h"
+
+void SetMap(void);
+void ResetEnemies(Enemy enemy[]);
+
+#endif

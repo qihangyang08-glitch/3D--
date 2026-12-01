@@ -1,4 +1,8 @@
-#ifndef KEYBOARD_h
+﻿#ifndef KEYBOARD_H
 #define KEYBOARD_H
-int kmove();
+
+#include "game.h"
+
+int kmove(void);
+
 #endif

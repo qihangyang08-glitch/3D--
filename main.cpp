@@ -1,213 +1,381 @@
-#include<stdio.h>
-#include<stdlib.h>
-#include<graphics.h>
-#include<time.h>
-#include<Windows.h>
-#include<math.h>
-#include<mmsystem.h>
-#include"angle.h"
-#include"ui.h"
-#include<conio.h>
-#include"keyboard.h"
-#include"location.h"
-#include"SetMap.h"
-#include "freemap.h"
-#include "imageN.h"
-#include "hit.h"
-#include "init.h"
-#include"setting.h"
-#pragma comment(lib,"Winmm.lib")
-extern  int clct[];
-extern int bullet;
-extern double Ang[];
-extern int scf;
-void draw(struct Enemy enemy);
-struct Enemy//���ӽṹ��
-{
-	int life;//����ֵ
-	int lct[3];//����
-	int avi;
-};
-int lastscore = 0;
-int sv;//���ٶ�
-float sw;//���ٶ�
-float demagex;
-int main()
-{
-	demagex = 1;
-	sv = 9;
-	sw = 2;
-	int n = 0;
-	struct Enemy enemy[6];
-	short goal;
-	short* G = &goal;
-	TCHAR clx[100], cly[100],GOAL[100];
-	clock_t start, start0, fps = 20, start1;
-	int tm = 0, keyb, mx0, my0, mx, my, i;
-	ExMessage mouse, mouse0;
-	TCHAR watch[100], Bullets[100];
-	IMAGE eight;
-	mciSendString(_T("open �ϰ�.mp3"), NULL, 0, NULL);
-	loadimage(&eight, _T("�ΰ�.png"), 300, 320, 1);
-	initgraph(1000, 800);//��������
-	while(true)
-	{
-		enemy[0] = { 4,{125,100,2000},1 };
-		enemy[1] = { 4, { 1150,100,2000 }, 1 };
-		enemy[2] = { 4, { 1350,100,2000 }, 1 };
-		enemy[3] = { 4, { 2375,100,2000 }, 1 };
-		enemy[4] = { 4, { 0,100,1350 }, 1 };
-		enemy[5] = { 4, { 2500,100,1350 }, 1 };;//���ӳ�ʼ��
-		flushmessage(EX_MOUSE);
-		init(lastscore);
-		while (true)
-		{
-			flushmessage(EX_MOUSE);
-			getmessage(&mouse, EX_MOUSE);
-			if (mouse.message == WM_LBUTTONDOWN)
-			{
-				printf("|%d|", n);
-				printf("//%d/%d//\n", mouse.x, mouse.y);
-				if (mouse.x >= 0 && mouse.x <= 200 && mouse.y >= 200 && mouse.y <= 300)
-					break;
-				else if (mouse.x >= 0 && mouse.x <= 200 && mouse.y >= 400 && mouse.y <= 500)
-				{
-					closegraph();
-					return 0;
-				}
-				else if (mouse.x >= 0 && mouse.x <= 200 && mouse.y >= 600 && mouse.y <= 700)
-				{
-					set();
-					init(lastscore);
-				}
-				n++;
-			}
-		}
-		if (mouse.x >= 0 && mouse.x <= 200 && mouse.y >= 200 && mouse.y <= 300)
-		{
-			tm = 0;
-			int**** cl = SetMap(enemy);//��ʼ����ͼ
-			settextstyle(10, 0, _T("΢���ź�"));
-			start = clock();
-			start0 = start;
-			start1 = start0;
-			peekmessage(&mouse0, EX_MOUSE);//�������ʼλ��
-			mx0 = mouse0.x;
-			my0 = mouse0.y;
-			mx = mx0;
-			my = my0;
-			goal = 0;
-			short gun = 1;
-			bullet = 15;
-			mciSendString(_T("play �ϰ�.mp3"), NULL, 0, NULL);
-			BeginBatchDraw();
-			settextstyle(20, 0, _T("΢���ź�"));
-			stui();//��ʼ����
-			while (tm < 100)//ѭ��ˢ��while((clock()-start0)/1000<100)//��ʱ��Ϸ
-			{
-				if (tm > 95)
-				{
-					outtextxy(300, 300, _T("Come On!!!"));
-					putimage(350, 240, &eight);
-				}
-				if ((clock() - start) > fps)
-				{
-					start = clock();//ˢ��ʱ��
-					cleardevice();
-					tm = (int)((clock() - start0) / 1000);
-					swprintf_s(watch, _countof(watch), _T("%d"), tm);//��ʱ�����
-					outtextxy(950, 780, watch);//��ʱ��
-					outtextxy(100, 720, _T("Bullet:"));
-					swprintf_s(Bullets, _countof(Bullets), _T("%d"), bullet);
-					outtextxy(150, 720, Bullets);
-					keyb = kmove();//������������
-					if (keyb == 33)
-					{
-						tm = 100;
-					}
-					int x = location(keyb, cl, enemy);
-					if (x == 66 || bullet == 0)
-					{//����ǰ��Ҫ����
-						start1 = clock();//��¼��ǰʱ��
-						gun = 0;//�����ر�״̬
-						bullet = 15;
-					}
-					if ((int)(start - start1) / 1000 < 3)
-					{
-						gun = 0;
-						outtextxy(500, 400, _T("RELOADING!"));
-					}
-					else
-						gun = 1;
-					if (peekmessage(&mouse, EX_MOUSE) == 1)
-					{
-						flushmessage(EX_MOUSE);
-						if ((angle(mouse, mx, my, cl, enemy) == 1) && gun == 1)
-						{
-							bullet -= 1;
-							hit(enemy, cl, G);//�����ж�
-						}
-					}
+﻿#include "game.h"
+#include <mmsystem.h>
 
-					for (i = 0; i < 6; i++)
-					{
-						draw(enemy[i]);
-					}
-					imageN(cl, mouse, my);//�����»���
-					outtextxy(450, 750, _T("SCORE:"));
-					swprintf_s(GOAL, _countof(GOAL), _T("%d"), goal);
-					outtextxy(500, 750, GOAL);
-					Ang[0] = mx - mx0;
-					Ang[1] = my - my0;
-					peekmessage(&mouse, EX_MOUSE);
-					mx = mouse.x;
-					my = mouse.y;
-					swprintf_s(clx, _countof(clx), _T("%.0lf"), Ang[0]);
-					swprintf_s(cly, _countof(cly), _T("%.0lf"), Ang[1]);
-					outtextxy(700, 750, clx);
-					outtextxy(700, 780, cly);
-					stui();//�������Ļ
-					EndBatchDraw();
-				}
-			}
-			freemap(cl);
-			cleardevice();
-			lastscore = goal;
-			n++;
-		}
+#pragma comment(lib, "Winmm.lib")
+
+/*
+ * 主程序
+ *
+ * 和原版相比，主循环的骨架没变：初始化 -> 菜单 -> 游戏 -> 回菜单。
+ * 变的是时间基准、输入和状态管理：
+ *   - clock() 是“进程占用的 CPU 时间”，不是墙上时间，计时会飘；改用 GetTickCount()；
+ *   - 鼠标每帧读绝对位置并锁回窗口中心，转头不再受窗口边界限制；
+ *   - 换弹用“结束时间”判断，不会因为一直按 R 而永远换不完；
+ *   - 子弹、得分、命中反馈都显式管理。
+ */
+
+double clct[3] = { 1250.0, EYE_H, 150.0 };
+double Ang[2] = { 0.0, 0.0 };
+int sv = 9;
+float sw = 2.0f;
+float demagex = 1.0f;
+int bullet = MAG_SIZE;
+DWORD g_flashUntil = 0;
+DWORD g_hitUntil = 0;
+
+DWORD gameNow(void)
+{
+	return GetTickCount();
+}
+
+int AssetPath(const TCHAR* name, TCHAR* out, int cap)
+{
+	TCHAR exe[MAX_PATH] = { 0 };
+	GetModuleFileName(NULL, exe, (DWORD)_countof(exe));
+
+	TCHAR* p = _tcsrchr(exe, _T('\\'));
+	if (p)
+		*p = 0;
+
+	// 依次尝试：exe 目录、上一级、上两级、上三级、assets 子目录、当前工作目录
+	static const TCHAR* sub[] =
+	{
+		_T(""), _T("\\.."), _T("\\..\\.."), _T("\\..\\..\\.."), _T("\\assets")
+	};
+
+	for (int i = 0; i < 5; i++)
+	{
+		_stprintf_s(out, cap, _T("%s%s\\%s"), exe, sub[i], name);
+		if (GetFileAttributes(out) != INVALID_FILE_ATTRIBUTES)
+			return 1;
 	}
+
+	_stprintf_s(out, cap, _T("%s"), name);
+	if (GetFileAttributes(out) != INVALID_FILE_ATTRIBUTES)
+		return 1;
+
+	out[0] = 0;
 	return 0;
 }
-void draw(struct Enemy enemy)
+
+static int g_musicOpen = 0;
+
+static void MusicOpen(void)
 {
-	//���а�����Ļ���
-	int i, j, x, y, z;
-	double d, r;
-	double p[2] = { 0 };
-	switch (enemy.avi)
+	if (g_musicOpen)
+		return;
+
+	TCHAR path[MAX_PATH];
+	if (!AssetPath(_T("老八.mp3"), path, MAX_PATH))
+		return;
+
+	// 有些系统对中文长路径的 MCI 支持不好，优先用 8.3 短路径
+	TCHAR shortPath[MAX_PATH];
+	const TCHAR* use = path;
+	if (GetShortPathName(path, shortPath, (DWORD)_countof(shortPath)) > 0)
+		use = shortPath;
+
+	TCHAR cmd[1024];
+	_stprintf_s(cmd, _countof(cmd), _T("open \"%s\" type mpegvideo alias bgm"), use);
+	if (mciSendString(cmd, NULL, 0, NULL) != 0)
 	{
-	case 1:
-		setfillcolor(RGB(193, 255, 193));
-		break;
-	case 0:
-		setfillcolor(RGB(218, 165, 32));
-		break;
-	case -1:
-		setfillcolor(RGB(255, 0, 0));
-		break;
-	default:
-		setfillcolor(RGB(28, 28, 28));
-		break;
+		_stprintf_s(cmd, _countof(cmd), _T("open \"%s\" alias bgm"), use);
+		if (mciSendString(cmd, NULL, 0, NULL) != 0)
+			return;
 	}
-	x = enemy.lct[0];
-	y = enemy.lct[1];
-	z = enemy.lct[2];
-	if (z > 0)
+	g_musicOpen = 1;
+}
+
+static void MusicPlay(void)
+{
+	MusicOpen();
+	if (!g_musicOpen)
+		return;
+
+	if (mciSendString(_T("play bgm repeat"), NULL, 0, NULL) != 0)
+		mciSendString(_T("play bgm"), NULL, 0, NULL);
+}
+
+static void MusicStop(void)
+{
+	if (g_musicOpen)
+		mciSendString(_T("stop bgm"), NULL, 0, NULL);
+}
+
+static void MusicClose(void)
+{
+	if (g_musicOpen)
 	{
-		d = sqrt(x * x + z * z);
-		p[0] = (enemy.lct[0]*500) / d + 500;
-		p[1] = 400 - (enemy.lct[1]*500) / d;//͸��
-		r = 500 * 30 / d;
-		fillcircle(p[0], p[1], r);
+		mciSendString(_T("close bgm"), NULL, 0, NULL);
+		g_musicOpen = 0;
 	}
+}
+
+// 画靶子（原版的 draw，保留名字）
+void draw(Enemy enemy)
+{
+	double vx, vy, vz;
+	worldToView(enemy.lct[0], enemy.lct[1], enemy.lct[2], &vx, &vy, &vz);
+	if (vz < NEAR_Z)
+		return;
+
+	// 被墙挡住就不画（原版没有遮挡，靶子会浮在墙前面）
+	double dx = enemy.lct[0] - clct[0];
+	double dy = enemy.lct[1] - clct[1];
+	double dz = enemy.lct[2] - clct[2];
+	double dist = sqrt(dx * dx + dy * dy + dz * dz);
+	if (dist > 1e-6)
+	{
+		double o[3] = { clct[0], clct[1], clct[2] };
+		double d[3] = { dx / dist, dy / dist, dz / dist };
+		double tw = wallDistance(o, d, dist);
+		if (tw > 0.0 && tw < dist - 30.0)
+			return;
+	}
+
+	int sx = (int)(SCREEN_W / 2.0 + FOCAL * vx / vz);
+	int sy = (int)(SCREEN_H / 2.0 - FOCAL * vy / vz);
+	int r = (int)(FOCAL * 30.0 / vz);
+	if (r < 1) r = 1;
+	if (r > 220) r = 220;       // 防止贴脸时 GDI 画一个巨大的圆
+
+	COLORREF c = RGB(255, 70, 70);
+	if (enemy.avi == 1)      c = RGB(0, 220, 120);
+	else if (enemy.avi == 0) c = RGB(255, 200, 40);
+
+	setfillcolor(c);
+	fillcircle(sx, sy, r);
+	setlinecolor(RGB(235, 255, 235));
+	circle(sx, sy, r);
+
+	if (r > 8)
+	{
+		setfillcolor(RGB(12, 24, 24));
+		fillcircle(sx, sy, r / 3);
+	}
+
+	// 命中闪白
+	if (gameNow() < enemy.flash)
+	{
+		setfillcolor(RGB(255, 255, 255));
+		fillcircle(sx, sy, r * 3 / 4);
+	}
+
+	// 剩余血量小格
+	if (r >= 9)
+	{
+		int pipW = (r * 2) / 5;
+		if (pipW < 2) pipW = 2;
+		for (int i = 0; i < 4; i++)
+		{
+			if (i < enemy.life)
+				setfillcolor(c);
+			else
+				setfillcolor(RGB(25, 35, 38));
+			fillrectangle(sx - r + i * (pipW + 2), sy + r + 4,
+				sx - r + i * (pipW + 2) + pipW, sy + r + 7);
+		}
+	}
+}
+
+static void PlayGame(int* lastscore)
+{
+	Enemy enemy[6];
+	ResetEnemies(enemy);
+
+	short goal = 0;
+	bullet = MAG_SIZE;
+	clct[0] = 1250.0;
+	clct[1] = EYE_H;
+	clct[2] = 150.0;
+	Ang[0] = 0.0;
+	Ang[1] = 0.0;
+	g_flashUntil = 0;
+	g_hitUntil = 0;
+
+	TCHAR path[MAX_PATH];
+	IMAGE eight;
+	int hasEight = AssetPath(_T("牢八.png"), path, MAX_PATH);
+	if (hasEight)
+		loadimage(&eight, path, 300, 320, 1);
+
+	mouseShow(0);
+	flushmessage(EX_MOUSE);
+
+	ExMessage m;
+	while (peekmessage(&m, EX_MOUSE))
+	{
+		// 清掉菜单上残留的鼠标消息
+	}
+
+	// 把光标锁在窗口中心
+	POINT center;
+	center.x = SCREEN_W / 2;
+	center.y = SCREEN_H / 2;
+	ClientToScreen(GetHWnd(), &center);
+	SetCursorPos(center.x, center.y);
+
+	DWORD start0 = gameNow();
+	DWORD last = start0;
+	DWORD reloadEnd = 0;
+	int reloading = 0;
+	int tm = 0;
+	int keyb = 0;
+	int escaped = 0;
+
+	BeginBatchDraw();
+	MusicPlay();
+
+	while (tm < GAME_SECONDS)
+	{
+		DWORD frameStart = gameNow();
+
+		// 相对鼠标：读当前位置，算和窗口中心的差，再锁回去
+		if (GetForegroundWindow() == GetHWnd())
+		{
+			int mx, my;
+			mousePos(&mx, &my);
+			int dx = mx - SCREEN_W / 2;
+			int dy = my - SCREEN_H / 2;
+
+			if (dx != 0 || dy != 0)
+			{
+				if (dx > 140) dx = 140;
+				if (dx < -140) dx = -140;
+				if (dy > 140) dy = 140;
+				if (dy < -140) dy = -140;
+
+				angle(dx, dy);
+
+				POINT c;
+				c.x = SCREEN_W / 2;
+				c.y = SCREEN_H / 2;
+				ClientToScreen(GetHWnd(), &c);
+				SetCursorPos(c.x, c.y);
+			}
+		}
+
+		int fire = 0;
+		while (peekmessage(&m, EX_MOUSE))
+		{
+			if (m.message == WM_LBUTTONDOWN)
+				fire = 1;
+		}
+
+		if (GetKeyState(VK_ESCAPE) < 0)
+		{
+			escaped = 1;
+			break;
+		}
+
+		keyb = kmove();
+
+		// 换弹：R 或者打空；按住 R 不会反复重置计时
+		if ((keyb == 66 || GetKeyState('R') < 0) && !reloading)
+		{
+			reloading = 1;
+			reloadEnd = gameNow() + RELOAD_MS;
+		}
+		if (!reloading && bullet <= 0)
+		{
+			reloading = 1;
+			reloadEnd = gameNow() + RELOAD_MS;
+		}
+		if (reloading && gameNow() >= reloadEnd)
+		{
+			reloading = 0;
+			bullet = MAG_SIZE;
+		}
+
+		DWORD now = gameNow();
+		double dt = (now - last) / 1000.0;
+		last = now;
+		if (dt < 0.0) dt = 0.0;
+		if (dt > 0.05) dt = 0.05;
+
+		location(keyb, dt);
+
+		if (fire && !reloading && bullet > 0 && GetForegroundWindow() == GetHWnd())
+		{
+			bullet--;
+			g_flashUntil = gameNow() + 60;
+			hit(enemy, &goal);
+		}
+
+		tm = (int)((gameNow() - start0) / 1000);
+
+		imageN();
+		for (int i = 0; i < 6; i++)
+			draw(enemy[i]);
+		minimap(enemy);
+		stui(keyb, goal, tm, reloading);
+
+		if (tm > 95)
+		{
+			settextstyle(26, 0, _T("微软雅黑"));
+			settextcolor(RGB(255, 220, 100));
+			outtextxy(404, 188, _T("Come On!!!"));
+			if (hasEight)
+				putimage(350, 220, &eight);
+		}
+
+		FlushBatchDraw();
+
+		DWORD cost = gameNow() - frameStart;
+		if (cost < 16)
+			Sleep(16 - cost);
+	}
+
+	EndBatchDraw();
+	MusicStop();
+	mouseShow(1);
+
+	*lastscore = goal;
+
+	// 结算画面
+	cleardevice();
+	setbkmode(TRANSPARENT);
+
+	settextstyle(52, 0, _T("微软雅黑"));
+	settextcolor(escaped ? RGB(255, 120, 120) : RGB(0, 235, 220));
+	outtextxy(350, 280, escaped ? _T("GAME OVER") : _T("TIME UP"));
+
+	TCHAR buf[64];
+	settextstyle(28, 0, _T("微软雅黑"));
+	settextcolor(RGB(230, 240, 240));
+	swprintf_s(buf, _countof(buf), _T("SCORE  %d"), goal);
+	outtextxy(430, 370, buf);
+
+	settextstyle(15, 0, _T("微软雅黑"));
+	settextcolor(RGB(100, 140, 150));
+	outtextxy(390, 430, _T("RETURNING TO MENU..."));
+
+	Sleep(1200);
+	flushmessage(EX_MOUSE);
+}
+
+int main(void)
+{
+	SetProcessDPIAware();
+	SetMap();
+	initgraph(SCREEN_W, SCREEN_H);
+	SetWindowText(GetHWnd(), _T("3D 狂暴牢八"));
+
+	int lastscore = 0;
+	while (true)
+	{
+		int choice = init(lastscore);
+		if (choice == 0)
+			break;                  // 退出
+		if (choice == 2)
+		{
+			set();                  // 设置
+			continue;
+		}
+		PlayGame(&lastscore);       // 新游戏
+	}
+
+	MusicClose();
+	closegraph();
+	return 0;
 }

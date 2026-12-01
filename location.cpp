@@ -1,156 +1,77 @@
-#include <graphics.h>
-#include<conio.h>
-#include <stdio.h>
-#include<math.h>
-#include "keyboard.h"
-extern  int clct[];
-extern int sv;
-#define cx clct[0]
-#define cy clct[1] 
-#define cz clct[2] 
-struct Enemy//���ӽṹ��
+﻿#include "game.h"
+
+/*
+ * 移动与碰撞
+ *
+ * 原版的 judge() 取每个面的“顶点 0 -> 顶点 3”对角线，算玩家到这条线的距离，
+ * 本质上是在用一根斜线代表整面墙；而且斜向移动时 x、z 各加一份速度，实际快了 41%。
+ * 这里改成：
+ *   - 玩家是一个半径 PLAYER_R 的圆，和地图块的 AABB 做碰撞；
+ *   - x、z 分轴移动，撞墙时还能沿着墙滑；
+ *   - 斜向速度归一化；
+ *   - WASD 相对当前视角，而不是相对世界坐标轴。
+ */
+
+static int judge(double x, double z)
 {
-	int life;//����ֵ
-	int lct[3];//����
-	int avi;
-};
-int judge(int x, int z, int**** cl);//���ڵ�ǰ���λ�ã��ж�����x/z�����ƶ���᲻��Խ��
-void keymove(int x,int z, int**** cl,Enemy* enemy);//clƽ�Ʊ任
-int location(short keyb,int**** cl, Enemy* enemy)
-{
-	TCHAR lx[1000], lz[1000];
-	int x=0, z=0;
-	outtextxy(500, 690, _T("MOVE:"));
-	switch (keyb)//�˴����ڼ�����̲����µ���������ƶ�
+	// 场地外框（外墙已经包含在 g_map 里，这里再兜一层底）
+	if (x < WORLD_MIN_X + PLAYER_R || x > WORLD_MAX_X - PLAYER_R ||
+		z < WORLD_MIN_Z + PLAYER_R || z > WORLD_MAX_Z - PLAYER_R)
+		return 0;
+
+	for (int i = 0; i < MAP_N; i++)
 	{
-	case 13:
-		z = (judge(0, sv, cl) == 1) ? sv : 0;
-		x = (judge(-sv, 0, cl) == 1) ? -sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(596, 660, _T("^"));
-		outtextxy(600, 670, _T("|"));
-		outtextxy(580, 682, _T("----"));
-		outtextxy(575, 682, _T("<"));
-		break;
-	case 14:
-		z = (judge(0, sv, cl) == 1) ? sv : 0;
-		x = (judge(sv, 0, cl) == 1) ? sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(596, 660, _T("^"));
-		outtextxy(600, 670, _T("|"));
-		outtextxy(600, 682, _T("----"));
-		outtextxy(614, 682, _T(">"));
-		break;
-	case 23:
-		z = (judge(0, -sv, cl) == 1) ? -sv : 0;
-		x = (judge(-sv, 0, cl) == 1) ? -sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(597, 710, _T("_"));
-		outtextxy(600, 705, _T("|"));
-		outtextxy(580, 682, _T("----"));
-		outtextxy(575, 682, _T("<"));
-		break;
-	case 24:
-		z = (judge(0, -sv, cl) == 1) ? -sv : 0;
-		x = (judge(sv, 0, cl) == 1) ? sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(597, 710, _T("_"));
-		outtextxy(599, 705, _T("|"));
-		outtextxy(600, 682, _T("----"));
-		outtextxy(614, 682, _T(">"));
-		break;
-	case 10:
-		z = (judge(0, sv, cl) == 1) ? sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(596, 660, _T("^"));
-		outtextxy(600, 670, _T("|"));
-		break;
-	case 20:
-		z = (judge(0, -sv, cl) == 1) ? -sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(597, 710, _T("_"));
-		outtextxy(599, 705, _T("|"));
-		break;
-	case 3:
-		x = (judge(-sv, 0, cl) == 1) ? -sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(580, 682, _T("----"));
-		outtextxy(575, 682, _T("<"));
-		break;
-	case 4:
-		x = (judge(sv, 0, cl) == 1) ? sv : 0;
-		keymove(x, z, cl,enemy);
-		outtextxy(600, 682, _T("----"));
-		outtextxy(614, 682, _T(">"));
-		break;
+		const Box* b = &g_map[i];
+		if (x > b->x1 - PLAYER_R && x < b->x2 + PLAYER_R &&
+			z > b->z1 - PLAYER_R && z < b->z2 + PLAYER_R)
+			return 0;
 	}
-	clct[0] += x;
-	clct[2] += z;
-	if(keyb== 66)
-	{
-		outtextxy(500, 200, _T("==reload=="));
-		return 66;
-	}
-		//�ݶ�����������
-	return 0;
-}
-int judge(int x, int z, int**** cl)
-{
-	int i, j, k,x1,x2,z1,z2,A,B,C;
-	float x0,z0,d;
-	for(i=0;i<10;i++)
-		for (j = 0; j < 4; j++)
-		{
-			x1 = cl[i][j][0][0]-x;
-			z1 = cl[i][j][0][2]-z;
-			x2 = cl[i][j][3][0]-x;
-			z2 = cl[i][j][3][2]-z;
-			A = z2 - z1;
-			B = x1 - x2;
-			C = -A * x1 - B * z1;
-			x0 = (-A * C) / (B * B + A * A);
-			z0 = (-B * C) / (B * B + A * A);
-			if (x1 > x2)
-			{
-				k=x1;
-				x1 = x2;
-				x2 = k;
-			}
-			if (z1 > z2)
-			{
-				k = z1;
-				z1 = z2;
-				z2 = k;
-			}
-			if ( x0 >= x1 && x0 <= x2 && z0 >= z1 && z0 <= z2 )
-			{
-				d = abs(C) / sqrt(A * A + B * B);
-				if (d < 10)
-					return 0;
-			}
-		}
 	return 1;
 }
-void keymove(int x, int z, int**** cl,Enemy* enemy)
-{
-	int chge[2] = { 0 },i,j,k,n,m1, w[4] ;
-	chge[0] = -x;
-	chge[1] = -z;
-	for (i = 0; i < 10; i++)
-	{
-		for (j = 0; j < 4; j++)
-		{
-			for (k = 0; k < 4; k++)
-			{
 
-					cl[i][j][k][0] += chge[0];
-					cl[i][j][k][2] += chge[1];
-			}
-		}
-	}
-	for (i = 0; i < 6; i++)
+int location(short keyb, double dt)
+{
+	double f = 0, s = 0;        // f: 前后，s: 左右
+
+	// keyb 的编码沿用原版，方便对照
+	switch (keyb)
 	{
-		enemy[i].lct[0] += chge[0];
-		enemy[i].lct[2] += chge[1];
+	case 13: f = 1;  s = -1; break;     // W + A
+	case 14: f = 1;  s = 1;  break;     // W + D
+	case 23: f = -1; s = -1; break;     // S + A
+	case 24: f = -1; s = 1;  break;     // S + D
+	case 10: f = 1;          break;     // W
+	case 20: f = -1;         break;     // S
+	case 3:  s = -1;         break;     // A
+	case 4:  s = 1;          break;     // D
 	}
+
+	if (f != 0 && s != 0)
+	{
+		f *= 0.70710678;                // 斜向不加速
+		s *= 0.70710678;
+	}
+
+	if (f != 0 || s != 0)
+	{
+		double yaw = Ang[0] * PI / 180.0;
+		double step = sv * 50.0 * dt;   // 原版是每帧 sv（约 50FPS），换算成按时间
+
+		// 前方向量 (sin, cos)，右方向量 (cos, -sin)
+		double dx = (sin(yaw) * f + cos(yaw) * s) * step;
+		double dz = (cos(yaw) * f - sin(yaw) * s) * step;
+
+		double nx = clct[0] + dx;
+		if (judge(nx, clct[2]))
+			clct[0] = nx;
+
+		double nz = clct[2] + dz;
+		if (judge(clct[0], nz))
+			clct[2] = nz;
+	}
+
+	if (keyb == 66)
+		return 66;
+
+	return 0;
 }

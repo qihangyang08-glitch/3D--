@@ -1,5 +1,8 @@
-#ifndef	SET_h
-#define SET_H
-int set(void);
-#endif
+﻿#ifndef SETTING_H
+#define SETTING_H
 
+#include "game.h"
+
+int set(void);
+
+#endif

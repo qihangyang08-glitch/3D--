@@ -1,4 +1,8 @@
-#ifndef HIT_h
+﻿#ifndef HIT_H
 #define HIT_H
-void hit(struct Enemy enemy[],int**** cl,short* G);
+
+#include "game.h"
+
+// hit() / wallDistance() 声明在 game.h。
+
 #endif
